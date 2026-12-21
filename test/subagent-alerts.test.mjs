@@ -1,10 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { createSubagentAlertMonitor } from '../agy-capsule/sidecars/agy_capsule/subagent_alerts.mjs';
+import { toView } from '../agy-capsule/sidecars/agy_capsule/deck_injector.mjs';
 
 function makeSummariesDb(t) {
   const dir = mkdtempSync(join(tmpdir(), 'agy-subagent-alerts-'));
@@ -153,4 +154,87 @@ test('createSubagentAlertMonitor degrades cleanly on missing, corrupt, or unread
     now: () => Date.parse('2026-12-21T02:50:00.000Z'),
   });
   assert.equal(throwingReader.read('parent-1'), null);
+});
+
+function vi(value) {
+  let n = BigInt(value);
+  const bytes = [];
+  while (n >= 128n) { bytes.push(Number(n & 127n) | 128); n >>= 7n; }
+  return Buffer.from([...bytes, Number(n)]);
+}
+const pbField = (n, data) => Buffer.concat([vi(n * 8 + 2), vi(data.length), data]);
+const pbInt = (n, v) => Buffer.concat([vi(n * 8), vi(v)]);
+const pbTs = (n, sec) => pbField(n, pbInt(1, sec));
+
+test('server inspectConversation aggregates child step errors into parent payload and deck toView preserves subagentAlerts', async t => {
+  const root = mkdtempSync(join(tmpdir(), 'agy-subagent-e2e-'));
+  const convDir = join(root, 'conversations');
+  mkdirSync(convDir, { recursive: true });
+  const savedDir = process.env.ANTIGRAVITY_EXECUTABLE_DATA_DIR;
+  const savedLs = process.env.ANTIGRAVITY_LS_ADDRESS;
+  t.after(() => {
+    if (savedDir === undefined) delete process.env.ANTIGRAVITY_EXECUTABLE_DATA_DIR;
+    else process.env.ANTIGRAVITY_EXECUTABLE_DATA_DIR = savedDir;
+    if (savedLs === undefined) delete process.env.ANTIGRAVITY_LS_ADDRESS;
+    else process.env.ANTIGRAVITY_LS_ADDRESS = savedLs;
+    rmSync(root, { recursive: true, force: true });
+  });
+  process.env.ANTIGRAVITY_EXECUTABLE_DATA_DIR = root;
+  delete process.env.ANTIGRAVITY_LS_ADDRESS;
+
+  const nowSec = Math.floor(Date.now() / 1000);
+  const sumDb = new DatabaseSync(join(root, 'conversation_summaries.db'));
+  sumDb.exec(`
+    CREATE TABLE conversation_summaries (
+      conversation_id TEXT PRIMARY KEY,
+      agent_name TEXT NOT NULL DEFAULT '',
+      status TEXT NOT NULL DEFAULT '',
+      killed NUMERIC NOT NULL DEFAULT 0,
+      last_modified_time DATETIME NOT NULL,
+      step_count INTEGER NOT NULL DEFAULT 0,
+      parent_conversation_id TEXT NOT NULL DEFAULT ''
+    );
+  `);
+  sumDb.prepare(`
+    INSERT INTO conversation_summaries VALUES (?, ?, ?, ?, ?, ?, ?)
+  `).run('child-scout', 'industry-zero-glue-scout', 'CASCADE_RUN_STATUS_RUNNING', 0, new Date(nowSec * 1000).toISOString(), 19, 'parent-main');
+  sumDb.close();
+
+  const parentDb = new DatabaseSync(join(convDir, 'parent-main.db'));
+  parentDb.exec('CREATE TABLE steps (idx INTEGER PRIMARY KEY, step_type INTEGER, status INTEGER, metadata BLOB); CREATE TABLE gen_metadata (idx INTEGER PRIMARY KEY, data BLOB);');
+  parentDb.prepare('INSERT INTO steps VALUES (?,?,?,?)').run(1, 14, 3, pbTs(1, nowSec - 60));
+  parentDb.close();
+
+  const childDb = new DatabaseSync(join(convDir, 'child-scout.db'));
+  childDb.exec(`
+    CREATE TABLE trajectory_metadata_blob (id TEXT PRIMARY KEY, data BLOB);
+    CREATE TABLE steps (idx INTEGER PRIMARY KEY, step_type INTEGER, status INTEGER, metadata BLOB, error_details BLOB, step_payload BLOB);
+    CREATE TABLE gen_metadata (idx INTEGER PRIMARY KEY, data BLOB);
+  `);
+  childDb.prepare('INSERT INTO trajectory_metadata_blob VALUES (?, ?)').run(
+    'main',
+    Buffer.concat([pbField(5, Buffer.from('parent-main')), pbField(8, Buffer.from('spec'))])
+  );
+  const childMeta = Buffer.concat([pbTs(1, nowSec - 10), pbField(12, Buffer.from('exec-1'))]);
+  childDb.prepare('INSERT INTO steps VALUES (?,?,?,?,?,?)').run(
+    18, 15, 7, childMeta, pbField(2, Buffer.from('response exceeded the output token limit')), null
+  );
+  childDb.prepare('INSERT INTO steps VALUES (?,?,?,?,?,?)').run(
+    19, 17, 3, childMeta, null,
+    pbField(24, pbField(3, pbField(2, Buffer.from('A response attempt was discarded because its combined reasoning and output exceeded the output token limit\nRetries remaining: 3'))))
+  );
+  childDb.close();
+
+  const { inspectConversation } = await import('../agy-capsule/sidecars/agy_capsule/server.mjs?subagent-e2e');
+  const parentRes = await inspectConversation('parent-main', true);
+  assert.ok(parentRes?.subagentAlerts, 'parent snapshot includes subagentAlerts');
+  assert.equal(parentRes.subagentAlerts.errors.length, 1);
+  assert.equal(parentRes.subagentAlerts.errors[0].name, 'industry-zero-glue-scout');
+  assert.equal(parentRes.subagentAlerts.errors[0].kind, 'output_limit');
+
+  const childRes = await inspectConversation('child-scout', true, true);
+  assert.equal(childRes?.subagentAlerts ?? null, null, 'child tab does not recursively aggregate subagentAlerts');
+
+  const view = toView(parentRes);
+  assert.deepEqual(view.subagentAlerts, parentRes.subagentAlerts);
 });

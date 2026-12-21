@@ -21,7 +21,8 @@ import { createDesktopPet, isConversationId, isProjectId } from './desktop_pet.m
 import { createCdpNoticeManager } from './cdp_notice.mjs';
 import { createCloudTelemetryStore } from './cloud_telemetry.mjs';
 import { createUsageHistory } from './usage_history.mjs';
-import { createUsageLifecycle, hasActiveQuotaConsumer, hasBackgroundQuotaConsumer, hasDeckConversationConsumer, hasDeckUsageConsumers, hasLaunchUsageConsumer, hasQuotaHistoryConsumer, hasSidebarConversationConsumer, hasSidebarQuotaConsumer, hasSidebarUsageConsumer } from './usage_lifecycle.mjs';
+import { createUsageLifecycle, hasActiveQuotaConsumer, hasBackgroundQuotaConsumer, hasDeckAlertConsumer, hasDeckConversationConsumer, hasDeckUsageConsumers, hasLaunchUsageConsumer, hasQuotaHistoryConsumer, hasSidebarAlertConsumer, hasSidebarConversationConsumer, hasSidebarQuotaConsumer, hasSidebarUsageConsumer } from './usage_lifecycle.mjs';
+import { createSubagentAlertMonitor } from './subagent_alerts.mjs';
 import { buildLaunchView, createWallpaperStore, launchSignature } from './launch_panel.mjs';
 import { BG_WALLPAPER_MAX_BYTES, bgWallpaperSignature, buildBgWallpaperView, createBgWallpaperStore } from './bg_wallpaper.mjs';
 import { PET_STATES, buildPetView, createPetImageStore, petSignature } from './input_pet.mjs';
@@ -395,6 +396,7 @@ async function makeEmptyContextResult(health = null, { includeQuota = true, pref
     turnSpeed: null,
     turnQueue: null,
     turnMetrics: null,
+    subagentAlerts: null,
     requestError: classifyRequestError(),
     generation: summarizeGeneration(),
     prefs,
@@ -491,10 +493,17 @@ async function readSelectedConversation(convId, allowLatest, subagentOnly = fals
   // Prefer a newer measured request if SQLite has already caught up, even
   // when the renderer is still holding the preceding compaction update.
   const showEstimate = estimate && !snapshot.subagent && !(snapshot.contextRequestIndex > estimate.generatorMetadataIndex);
+  const needAlert = surface === 'sidebar' ? hasSidebarAlertConsumer(prefs) : hasDeckAlertConsumer(prefs);
+  const subagentAlerts = !subagentOnly && !side && !snapshot.subagent && needAlert && prefs.showSubagentAlerts !== false
+    ? subagentMonitor.read(basename(dbPath, '.db'), {
+      parentTurnStartMs: snapshot.lastUserStepAtMs || snapshot.turnMetrics?.startedAtMs || null,
+    })
+    : null;
   return {
     health,
     uiVersion: PANEL_VERSION,
     ...snapshot,
+    subagentAlerts,
     ...(!prefs.showTurnMetrics && { turnMetrics: null }),
     ...(showEstimate && { contextEstimate: estimate }),
     ...(side && { subagent: { model: '', side: true } }),
@@ -505,6 +514,11 @@ async function readSelectedConversation(convId, allowLatest, subagentOnly = fals
 
 const conversationCache = createSqliteSnapshotCache(readConversationSnapshot);
 const timelineCache = createSqliteSnapshotCache(readConversationTimeline);
+const subagentMonitor = createSubagentAlertMonitor({
+  summariesDbPaths: conversationDirs.map(dir => join(dirname(dir), 'conversation_summaries.db')),
+  resolveDbPath: id => resolveConversationDb(id, false),
+  readSnapshot: (path, includeTurnMetrics) => conversationCache.read(path, includeTurnMetrics),
+});
 const THEME_HEX = Object.fromEntries(BUBBLE_COLOR_PRESETS.map(p => [p.id, p.hex]));
 const wantsTurnMetrics = prefs => prefs.showTurnMetrics || (petSupported && prefs.showDesktopPet);
 

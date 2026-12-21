@@ -1931,7 +1931,7 @@ function pageMount(d, childAnchor = null, mainOptions = null) {
   root.toggleAttribute('data-context-estimated', d.contextEstimated);
   presentation.renderContextTooltips(root, d.contextData, labels);
   const now = Date.now();
-  const alerts = presentation.renderAlerts(root, { ...d.contextData, requestError: d.requestError, turnQueue: d.turnQueue }, d.prefs, labels, now, cancelBtnVisible || !!d.turnQueue?.hasPendingPlanner);
+  const alerts = presentation.renderAlerts(root, { ...d.contextData, requestError: d.requestError, turnQueue: d.turnQueue, subagentAlerts: d.subagentAlerts }, d.prefs, labels, now, cancelBtnVisible || !!d.turnQueue?.hasPendingPlanner);
   const showQuotaCapsule = d.prefs?.showQuotaCapsule !== false;
   root.querySelector('[data-el="grpQuota"]').hidden = !showQuotaCapsule || (!!childAnchor && !sideFooter) || d.cloudPaygo || d.hideQuota;
   const grpUsage = root.querySelector('[data-el="grpUsage"]');
@@ -2730,6 +2730,7 @@ function toView(d) {
     turnSpeed: d.turnSpeed || null,
     turnQueue: d.turnQueue || null,
     turnMetrics: d.turnMetrics || null,
+    subagentAlerts: d.subagentAlerts || null,
     requestError: d.requestError || { kind: 'none' },
     cloudPaygo: d.cloudPaygo === true,
     hideQuota: d.hideQuota === true,
