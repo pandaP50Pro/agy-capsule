@@ -386,3 +386,62 @@ test('minimal steps schema without error_details/step_payload populates latestSt
   assert.equal(snap.latestStepAtMs, 1700000105 * 1000);
   assert.equal(snap.lastUserStepAtMs, 1700000100 * 1000);
 });
+
+test('alertView renders output_limit and enforces parent error > subagent error > subagent stall > parent wait', () => {
+  const ui = createPresentation();
+  const t0 = 1_700_000_000_000;
+
+  // 1. output_limit in all 3 locales
+  const outErr = classifyRequestError('response exceeded the output token limit');
+  assert.equal(ui.alertView({ requestError: outErr }, {}, ui.dictionaries.en).label, 'Output limit');
+  assert.equal(ui.alertView({ requestError: outErr }, {}, ui.dictionaries['zh-CN']).label, '输出超限');
+  assert.equal(ui.alertView({ requestError: outErr }, {}, ui.dictionaries['zh-TW']).label, '輸出超限');
+
+  // 2. Subagent error beats parent first-token wait
+  const slowWait = { userStepIndex: 10, waits: [45], waitingSinceMs: t0 - 40_000, hasPendingPlanner: true, turnTerminal: false };
+  const subErrors = {
+    errors: [{ id: 'c1', name: 'industry-zero-glue-scout', kind: 'output_limit', diagnostic: 'Retries remaining: 3', stepIdx: 19 }],
+    running: [],
+  };
+  const subErrView = ui.alertView({ turnQueue: slowWait, subagentAlerts: subErrors }, { showSubagentAlerts: true, showQueueWarnings: true, queueWarnSec: 30 }, ui.dictionaries['zh-CN'], t0, true);
+  assert.equal(subErrView.visible, true);
+  assert.equal(subErrView.mode, 'error');
+  assert.match(subErrView.label, /子 Agent 异常/);
+  assert.match(subErrView.diagnostic, /industry-zero-glue-scout/);
+  assert.match(subErrView.diagnostic, /输出超限/);
+  assert.match(subErrView.diagnostic, /Retries remaining: 3/);
+
+  // 3. Parent error beats subagent error and appends subagent summary to diagnostic
+  const parentAndSub = ui.alertView({
+    requestError: classifyRequestError('429 Too Many Requests'),
+    subagentAlerts: subErrors,
+  }, { showRequestErrors: true, showSubagentAlerts: true }, ui.dictionaries['zh-CN'], t0, true);
+  assert.equal(parentAndSub.mode, 'error');
+  assert.equal(parentAndSub.label, '429 限流');
+  assert.match(parentAndSub.diagnostic, /429 Too Many Requests/);
+  assert.match(parentAndSub.diagnostic, /industry-zero-glue-scout/);
+
+  // 4. Subagent stall triggers only after subagentStallMin, beats parent wait, respects toggle and invalid threshold fallback
+  const runningSub = {
+    errors: [],
+    running: [{ id: 'c2', name: 'deep-auditor', lastActivityMs: t0 - 6 * 60_000, lastStepIdx: 18 }],
+  };
+  const underThreshold = ui.alertView({ subagentAlerts: runningSub }, { showSubagentAlerts: true, subagentStallMin: 10 }, ui.dictionaries['zh-CN'], t0, false);
+  assert.equal(underThreshold.visible, false);
+
+  const stalledView = ui.alertView({ turnQueue: slowWait, subagentAlerts: runningSub }, { showSubagentAlerts: true, subagentStallMin: 5, showQueueWarnings: true, queueWarnSec: 30 }, ui.dictionaries['zh-CN'], t0, true);
+  assert.equal(stalledView.visible, true);
+  assert.equal(stalledView.mode, 'queue');
+  assert.match(stalledView.label, /子 Agent 卡顿/);
+  assert.match(stalledView.label, /6m/);
+  assert.match(stalledView.diagnostic, /deep-auditor/);
+  assert.match(stalledView.diagnostic, /18/);
+
+  const fallbackThreshold = ui.alertView({ subagentAlerts: runningSub }, { showSubagentAlerts: true, subagentStallMin: 0 }, ui.dictionaries.en, t0, false);
+  assert.equal(fallbackThreshold.visible, true, 'invalid subagentStallMin falls back to 5 minutes');
+  assert.equal(fallbackThreshold.mode, 'queue');
+
+  const disabledSub = ui.alertView({ turnQueue: slowWait, subagentAlerts: subErrors }, { showSubagentAlerts: false, showQueueWarnings: true, queueWarnSec: 30 }, ui.dictionaries['zh-CN'], t0, true);
+  assert.equal(disabledSub.mode, 'queue');
+  assert.match(disabledSub.label, /等待/);
+});

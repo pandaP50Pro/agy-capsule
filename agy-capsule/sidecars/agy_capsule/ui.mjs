@@ -76,6 +76,15 @@ export function createPresentation(turnFactory = createTurnPresentation) {
       cacheWarnMin: 'Yellow alert (min)', cacheColdMin: 'Red alert (min)',
       showContextWarnings: 'Context overload alert', contextWarnPct: 'Warning threshold (%)', contextCriticalPct: 'Overload threshold (%)', showRequestErrors: 'Request failure alert',
       showQueueWarnings: 'First-token wait alert', queueWarnSec: 'Wait alert threshold (s)',
+      showSubagentAlerts: 'Subagent error & stall alert', subagentStallMin: 'Stall threshold (min)',
+      showSubagentAlertsTip: 'Aggregate active child subagent/Swarm errors and stalls in the parent conversation alert capsule.',
+      subagentErrorShort: 'Subagent error', subagentErrorHeading: 'Subagent error ({count})',
+      subagentErrorDetail: '{count} active subagent(s) reported an error. Open the subagent conversation to inspect or intervene.',
+      subagentStallShort: 'Subagent stall', subagentStallHeading: 'Subagent may be stalled ({count})',
+      subagentStallDetail: '{count} active subagent(s) had no new step for at least {min} min.',
+      subagentStallRow: '• {name} · stalled {min}m (last step #{step})',
+      subagentStallRowNoStep: '• {name} · stalled {min}m',
+      subagentDiagnosticPrefix: 'Subagents:',
       queueShort: 'Wait', queueHeading: 'First-token wait',
       queueDetail: '{count} wait interval(s) reached {sec}s this turn. Times come from reported TTFT or local step timing. The cause is unknown.',
       queueLiveNow: 'Estimated current wait: {sec}s.',
@@ -83,13 +92,14 @@ export function createPresentation(turnFactory = createTurnPresentation) {
       highContextTip: 'Context usage is high. Consider compacting or starting a new chat.',
       overflowContextTip: 'Latest request exceeded the model context limit.',
       requestFailure: 'Request failure', retryAfter: 'Server-reported retry wait:',
-      error_quota_exhausted: 'Quota exhausted', error_rate_limited: 'Rate limited', error_request_timeout: 'Request timed out', error_network_error: 'Disconnected', error_auth_error: 'Authentication error', error_service_unavailable: 'Service busy', error_unknown: 'Unknown reason',
+      error_quota_exhausted: 'Quota exhausted', error_rate_limited: 'Rate limited', error_request_timeout: 'Request timed out', error_network_error: 'Disconnected', error_auth_error: 'Authentication error', error_service_unavailable: 'Service busy', error_output_limit: 'Output limit', error_unknown: 'Unknown reason',
       detail_quota_exhausted: 'The request reported quota exhaustion. Switch to an available model or wait for its quota reset.',
       detail_rate_limited: 'The request was rate limited. Wait and retry.',
       detail_request_timeout: 'This model request timed out. The turn may still continue.',
       detail_network_error: 'The connection for this model request failed. Check the connection and retry.',
       detail_auth_error: 'The request failed authentication or permission checks. Check sign-in and account access.',
       detail_service_unavailable: 'The model service is temporarily unavailable. Retry later or switch models.',
+      detail_output_limit: 'The response exceeded the model output token limit and was discarded. Waiting for retry or a shorter response.',
       detail_unknown: 'The model request failed, but the reported information does not identify a known cause.',
       showSpeed: 'Generation speed', showRequestMetrics: 'Last request', showUsageCapsule: 'Show this capsule', showUsageCapsuleTip: 'Controls whether the usage capsule appears in the chat input bar; does not affect the persistent usage panels in the sidebar.', usageCapsule: 'Today’s usage', showUsageActivity: 'By date', showModelUsage: 'By model', showQuotaHistory: 'Plan quota history', showQuotaHistoryTip: 'Records official subscription quota snapshots locally while Antigravity is active and plots 5h / weekly bars in Statistics. Excludes third-party APIs and pay-as-you-go. Turning off stops recording while keeping saved history.', usageTooltipDelay: 'Hover tooltip delay', usageTooltipDelayTip: 'Wait 1 second before showing usage chart hover tooltips. Off by default (shows immediately).',
       speedAnimation: 'Effects',
@@ -260,6 +270,15 @@ export function createPresentation(turnFactory = createTurnPresentation) {
       cacheWarnMin: '变黄时间（分钟）', cacheColdMin: '变红时间（分钟）',
       showContextWarnings: '上下文过载提醒', contextWarnPct: '提醒阈值（%）', contextCriticalPct: '过载阈值（%）', showRequestErrors: '请求失败提醒',
       showQueueWarnings: '首字等待提醒', queueWarnSec: '等待提醒阈值（秒）',
+      showSubagentAlerts: '子 Agent 异常与卡顿提醒', subagentStallMin: '卡顿预警阈值（分钟）',
+      showSubagentAlertsTip: '在父对话的警报胶囊中聚合活跃子 Agent / Swarm Worker 的报错与长时间无响应卡顿。',
+      subagentErrorShort: '子 Agent 异常', subagentErrorHeading: '子 Agent 异常 ({count})',
+      subagentErrorDetail: '有 {count} 个活跃子 Agent 出现报错，可点开对应子对话查看或处理。',
+      subagentStallShort: '子 Agent 卡顿', subagentStallHeading: '子 Agent 可能卡顿 ({count})',
+      subagentStallDetail: '有 {count} 个活跃子 Agent 超过 {min} 分钟没有产生新步骤。',
+      subagentStallRow: '• {name} · 已停滞 {min}m（最后一步：第 {step} 步）',
+      subagentStallRowNoStep: '• {name} · 已停滞 {min}m',
+      subagentDiagnosticPrefix: '子 Agent 状态：',
       queueShort: '等待', queueHeading: '首字等待',
       queueDetail: '本轮有 {count} 段等待达到 {sec} 秒。耗时来自请求 TTFT 或本地步骤估算，具体原因未知。',
       queueLiveNow: '当前已等待约 {sec} 秒。',
@@ -267,13 +286,14 @@ export function createPresentation(turnFactory = createTurnPresentation) {
       highContextTip: '上下文占用较高，建议压缩或开启新对话。',
       overflowContextTip: '最近一次请求已超出上下文上限。',
       requestFailure: '请求失败', retryAfter: '服务端报告的重试等待：',
-      error_quota_exhausted: '额度耗尽', error_rate_limited: '429 限流', error_request_timeout: '请求超时', error_network_error: '断连', error_auth_error: '验证异常', error_service_unavailable: '服务繁忙', error_unknown: '未知原因',
+      error_quota_exhausted: '额度耗尽', error_rate_limited: '429 限流', error_request_timeout: '请求超时', error_network_error: '断连', error_auth_error: '验证异常', error_service_unavailable: '服务繁忙', error_output_limit: '输出超限', error_unknown: '未知原因',
       detail_quota_exhausted: '请求报告额度耗尽。可切换其他可用模型，或等待额度重置。',
       detail_rate_limited: '本次模型请求受到频率限制，请稍后重试。',
       detail_request_timeout: '这次模型请求超时，本轮仍可能继续。',
       detail_network_error: '这次模型请求连接失败，请检查连接后重试。',
       detail_auth_error: '本次请求未通过验证或权限检查，请检查登录状态和账号权限。',
       detail_service_unavailable: '模型服务暂不可用，可稍后重试或切换其他模型。',
+      detail_output_limit: '本次生成的思考与回复合计超出输出 token 上限，已被系统丢弃，等待自动重试或缩短输出。',
       detail_unknown: '本次模型请求失败，但报告的信息不足以识别已知原因。',
       showSpeed: '生成速度', showRequestMetrics: '最近请求', showUsageCapsule: '显示该胶囊', showUsageCapsuleTip: '决定输入框中是否显示用量胶囊，不影响侧栏的常驻显示。', usageCapsule: '今日用量', showUsageActivity: '按日期统计', showModelUsage: '按模型统计', showQuotaHistory: '套餐额度历史', showQuotaHistoryTip: '在活跃使用时本地记录官方订阅套餐额度变化，并在统计页展示 5 小时 / 每周柱状图。不计入第三方 API 与按量计费。关闭后停止采集与计算，但保留已保存的历史文件。', usageTooltipDelay: '悬浮提示延迟', usageTooltipDelayTip: '开启后鼠标悬停在用量图表上需等待 1 秒才弹出提示卡片；默认关闭（立即显示）。',
       speedAnimation: '动效',
@@ -444,6 +464,15 @@ export function createPresentation(turnFactory = createTurnPresentation) {
       cacheWarnMin: '變黃時間（分鐘）', cacheColdMin: '變紅時間（分鐘）',
       showContextWarnings: '上下文過載提醒', contextWarnPct: '提醒閾值（%）', contextCriticalPct: '過載閾值（%）', showRequestErrors: '請求失敗提醒',
       showQueueWarnings: '首字等待提醒', queueWarnSec: '等待提醒閾值（秒）',
+      showSubagentAlerts: '子 Agent 異常與卡頓提醒', subagentStallMin: '卡頓預警閾值（分鐘）',
+      showSubagentAlertsTip: '在父對話的警報膠囊中彙整活躍子 Agent / Swarm Worker 的報錯與長時間無回應卡頓。',
+      subagentErrorShort: '子 Agent 異常', subagentErrorHeading: '子 Agent 異常 ({count})',
+      subagentErrorDetail: '有 {count} 個活躍子 Agent 出現報錯，可點開對應子對話檢視或處理。',
+      subagentStallShort: '子 Agent 卡頓', subagentStallHeading: '子 Agent 可能卡頓 ({count})',
+      subagentStallDetail: '有 {count} 個活躍子 Agent 超過 {min} 分鐘沒有產生新步驟。',
+      subagentStallRow: '• {name} · 已停滯 {min}m（最後一步：第 {step} 步）',
+      subagentStallRowNoStep: '• {name} · 已停滯 {min}m',
+      subagentDiagnosticPrefix: '子 Agent 狀態：',
       queueShort: '等待', queueHeading: '首字等待',
       queueDetail: '本輪有 {count} 段等待達到 {sec} 秒。耗時來自請求 TTFT 或本機步驟估算，具體原因未知。',
       queueLiveNow: '目前已等待約 {sec} 秒。',
@@ -451,13 +480,14 @@ export function createPresentation(turnFactory = createTurnPresentation) {
       highContextTip: '上下文佔用較高，建議壓縮或開啟新對話。',
       overflowContextTip: '最近一次請求已超出上下文上限。',
       requestFailure: '請求失敗', retryAfter: '服務端回報的重試等待：',
-      error_quota_exhausted: '額度耗盡', error_rate_limited: '429 限流', error_request_timeout: '請求逾時', error_network_error: '斷連', error_auth_error: '驗證異常', error_service_unavailable: '服務繁忙', error_unknown: '未知原因',
+      error_quota_exhausted: '額度耗盡', error_rate_limited: '429 限流', error_request_timeout: '請求逾時', error_network_error: '斷連', error_auth_error: '驗證異常', error_service_unavailable: '服務繁忙', error_output_limit: '輸出超限', error_unknown: '未知原因',
       detail_quota_exhausted: '請求回報額度耗盡。可切換其他可用模型，或等待額度重設。',
       detail_rate_limited: '本次模型請求受到頻率限制，請稍後重試。',
       detail_request_timeout: '這次模型請求逾時，本輪仍可能繼續。',
       detail_network_error: '這次模型請求連線失敗，請檢查連線後重試。',
       detail_auth_error: '本次請求未通過驗證或權限檢查，請檢查登入狀態和帳號權限。',
       detail_service_unavailable: '模型服務暫不可用，可稍後重試或切換其他模型。',
+      detail_output_limit: '本次生成的思考與回覆合計超出輸出 token 上限，已被系統丟棄，等待自動重試或縮短輸出。',
       detail_unknown: '本次模型請求失敗，但回報的資訊不足以識別已知原因。',
       showSpeed: '生成速度', showRequestMetrics: '最近請求', showUsageCapsule: '顯示該膠囊', showUsageCapsuleTip: '決定輸入框中是否顯示用量膠囊，不影響側欄的常駐顯示。', usageCapsule: '今日用量', showUsageActivity: '依日期統計', showModelUsage: '依模型統計', showQuotaHistory: '方案額度歷史', showQuotaHistoryTip: '在活躍使用時於本機記錄官方訂閱方案額度變化，並在統計頁顯示 5 小時 / 每週長條圖。不計入第三方 API 與按量計費。關閉後停止採集與計算，但保留已儲存的歷史檔案。', usageTooltipDelay: '懸浮提示延遲', usageTooltipDelayTip: '開啟後滑鼠懸停在用量圖表上需等待 1 秒才彈出提示卡片；預設關閉（立即顯示）。',
       speedAnimation: '動效',
@@ -828,6 +858,7 @@ export function createPresentation(turnFactory = createTurnPresentation) {
     });
   }
   function alertView(data = {}, prefs = {}, t = dictionaries.en, nowMs = Date.now(), running = false) {
+    const visibleKinds = ['quota_exhausted', 'rate_limited', 'request_timeout', 'network_error', 'auth_error', 'service_unavailable', 'output_limit', 'unknown'];
     const kind = data.requestError?.kind || 'none';
     const limit = data.contextEstimate?.limit ?? data.maxContextTokens;
     const tokens = data.contextEstimate?.tokens ?? data.contextTokens;
@@ -836,13 +867,58 @@ export function createPresentation(turnFactory = createTurnPresentation) {
     const { warnPct, criticalPct } = contextThresholds(prefs);
     const contextTone = prefs.showContextWarnings === false ? '' : overflow || ratio >= criticalPct / 100 ? 'error' : ratio >= warnPct / 100 ? 'warning' : '';
     const contextTip = !contextTone ? '' : overflow ? t.overflowContextTip : t.highContextTip;
-    const errorVisible = prefs.showRequestErrors !== false && ['quota_exhausted', 'rate_limited', 'request_timeout', 'network_error', 'auth_error', 'service_unavailable', 'unknown'].includes(kind);
+    const subagentEnabled = prefs.showSubagentAlerts !== false;
+    const rawStallMin = Number(prefs.subagentStallMin);
+    const stallThresholdMin = Number.isInteger(rawStallMin) && rawStallMin >= 1 && rawStallMin <= 120 ? rawStallMin : 5;
+    const subErrors = subagentEnabled && Array.isArray(data.subagentAlerts?.errors)
+      ? data.subagentAlerts.errors.filter(item => item && visibleKinds.includes(item.kind))
+      : [];
+    const subStalled = subagentEnabled && Array.isArray(data.subagentAlerts?.running)
+      ? data.subagentAlerts.running
+        .filter(item => item && Number.isFinite(item.lastActivityMs) && item.lastActivityMs > 0)
+        .map(item => ({ ...item, stalledMin: Math.floor(Math.max(0, nowMs - item.lastActivityMs) / 60_000) }))
+        .filter(item => item.stalledMin >= stallThresholdMin)
+        .sort((a, b) => b.stalledMin - a.stalledMin)
+      : [];
+    const formatSubErrorLines = list => list.map(item => {
+      const kindLabel = t['error_' + item.kind] || t.error_unknown;
+      const head = `• ${item.name} · ${kindLabel}`;
+      const diag = String(item.diagnostic || '').trim();
+      return diag ? `${head}\n  ${diag}` : head;
+    });
+    const formatSubStallLines = list => list.map(item => (
+      Number.isInteger(item.lastStepIdx)
+        ? t.subagentStallRow.replace('{name}', item.name).replace('{min}', String(item.stalledMin)).replace('{step}', String(item.lastStepIdx))
+        : t.subagentStallRowNoStep.replace('{name}', item.name).replace('{min}', String(item.stalledMin))
+    ));
+    const subSummaryLines = [...formatSubErrorLines(subErrors), ...formatSubStallLines(subStalled)];
+    const errorVisible = prefs.showRequestErrors !== false && visibleKinds.includes(kind);
     if (errorVisible) {
       const label = t['error_' + kind];
       const wait = data.requestError?.retryAfterSec;
       const detail = t['detail_' + kind] + (kind === 'rate_limited' && typeof wait === 'number' ? ` ${t.retryAfter} ${wait}s` : '');
-      const diagnostic = data.requestError?.diagnostic || '';
+      const baseDiagnostic = data.requestError?.diagnostic || '';
+      const subBlock = subSummaryLines.length ? `${t.subagentDiagnosticPrefix}\n${subSummaryLines.join('\n')}` : '';
+      const diagnostic = [baseDiagnostic, subBlock].filter(Boolean).join('\n\n');
       return { contextTone, contextTip, mode: 'error', visible: true, label, heading: label, detail, diagnostic, queueCount: 0, liveWaitSec: 0 };
+    }
+    if (subErrors.length > 0) {
+      const count = subErrors.length;
+      const label = `${t.subagentErrorShort} ×${count}`;
+      const heading = t.subagentErrorHeading.replace('{count}', String(count));
+      const detail = t.subagentErrorDetail.replace('{count}', String(count));
+      const diagnostic = subSummaryLines.join('\n');
+      return { contextTone, contextTip, mode: 'error', visible: true, label, heading, detail, diagnostic, queueCount: 0, liveWaitSec: 0 };
+    }
+    if (subStalled.length > 0) {
+      const count = subStalled.length;
+      const maxMin = subStalled[0].stalledMin;
+      const mult = count > 1 ? `×${count}` : '';
+      const label = `${t.subagentStallShort}${mult} ${maxMin}m`;
+      const heading = t.subagentStallHeading.replace('{count}', String(count));
+      const detail = t.subagentStallDetail.replace('{count}', String(count)).replace('{min}', String(stallThresholdMin));
+      const diagnostic = formatSubStallLines(subStalled).join('\n');
+      return { contextTone, contextTip, mode: 'queue', visible: true, label, heading, detail, diagnostic, queueCount: 0, liveWaitSec: 0 };
     }
     const rawQueueSec = Number(prefs.queueWarnSec);
     const thresholdSec = Number.isInteger(rawQueueSec) && rawQueueSec >= 1 && rawQueueSec <= 999 ? rawQueueSec : 30;

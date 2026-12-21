@@ -262,7 +262,7 @@ test('sidebar settings use flat dividers, same-row appearance blocks, refined ca
   assert.match(settingsHtml, /data-setting-card="language"[\s\S]*?class="setting-help-dot"[\s\S]*?id="help-language-scope"[^>]*data-i18n="languageScopeNote"/);
   assert.match(settingsHtml, /name="showGeminiResets"[^>]*aria-describedby=[\s\S]*?data-i18n="showGeminiResetsTip"/);
   assert.match(settingsHtml, /name="showGitBranch"[^>]*aria-describedby="help-git-branch"[\s\S]*?data-i18n="gitBranchTip"/);
-  assert.equal((settingsHtml.match(/class="setting-help-dot"/g) || []).length, petCard ? 21 : 20, 'includes Git branch and the optional desktop pet help dots');
+  assert.equal((settingsHtml.match(/class="setting-help-dot"/g) || []).length, petCard ? 22 : 21, 'includes subagent alerts, Git branch and the optional desktop pet help dots');
   assert.ok(UI_HTML.includes('data-preview-group="turn"') && !UI_HTML.includes('data-preview-group="request"'));
   assert.equal(ui.dictionaries.en.showRequestMetrics, 'Last request');
   assert.equal(ui.dictionaries.en.turnMetrics, 'Last turn');
@@ -463,7 +463,7 @@ test('failure panel shares matched height and quota-style placement; countdown s
 test('help dots, disabled option controls, turn preview short labels, and convId validation stay consistent', async () => {
   const settingsHtml = UI_HTML.slice(UI_HTML.indexOf('<section class="settings'));
   const petCard = UI_HTML.includes('data-setting-card="showDesktopPet"');
-  assert.equal((settingsHtml.match(/<span class="setting-help-dot" aria-hidden="true">\?<\/span>/g) || []).length, petCard ? 21 : 20);
+  assert.equal((settingsHtml.match(/<span class="setting-help-dot" aria-hidden="true">\?<\/span>/g) || []).length, petCard ? 22 : 21);
   assert.doesNotMatch(settingsHtml, /<button[^>]*setting-help-dot/);
   assert.doesNotMatch(UI_HTML, /\.setting-help-dot\s*\{[^}]*margin-left:\s*auto/);
   assert.match(UI_HTML, /\.metric-setting > \.setting-head \{ justify-content: flex-start; \}/);
@@ -483,6 +483,8 @@ test('cache warning thresholds, cache indicator (icon/ring/bar) and queue warnin
   assert.equal(DEFAULT_SETTINGS.cacheIndicator, 'icon');
   assert.equal(DEFAULT_SETTINGS.showQueueWarnings, true);
   assert.equal(DEFAULT_SETTINGS.queueWarnSec, 30);
+  assert.equal(DEFAULT_SETTINGS.showSubagentAlerts, true);
+  assert.equal(DEFAULT_SETTINGS.subagentStallMin, 5);
 
   const dir = mkdtempSync(join(tmpdir(), 'agy-cache-queue-'));
   try {
@@ -490,24 +492,30 @@ test('cache warning thresholds, cache indicator (icon/ring/bar) and queue warnin
     store.update({ cacheWarnMin: 5 });
     assert.equal(store.read().cacheWarnMin, 5);
     assert.equal(store.read().cacheColdMin, 6, 'raising warn above cold bumps cold by 1');
-    store.update({ cacheColdMin: 10, cacheIndicator: 'bar', queueWarnSec: 45, showQueueWarnings: false });
+    store.update({ cacheColdMin: 10, cacheIndicator: 'bar', queueWarnSec: 45, showQueueWarnings: false, showSubagentAlerts: false, subagentStallMin: 10 });
     assert.equal(store.read().cacheWarnMin, 5);
     assert.equal(store.read().cacheColdMin, 10);
     assert.equal(store.read().cacheIndicator, 'bar');
     assert.equal(store.read().queueWarnSec, 45);
     assert.equal(store.read().showQueueWarnings, false);
+    assert.equal(store.read().showSubagentAlerts, false);
+    assert.equal(store.read().subagentStallMin, 10);
     store.update({ cacheColdMin: 3 });
     assert.equal(store.read().cacheColdMin, 3);
     assert.equal(store.read().cacheWarnMin, 2, 'lowering cold below warn lowers warn by 1');
-    store.update({ cacheWarnMin: 0, cacheColdMin: 1000, queueWarnSec: 1000, cacheIndicator: 'gauge' });
+    store.update({ cacheWarnMin: 0, cacheColdMin: 1000, queueWarnSec: 1000, subagentStallMin: 0, cacheIndicator: 'gauge' });
     assert.equal(store.read().cacheWarnMin, 2);
     assert.equal(store.read().cacheColdMin, 3);
     assert.equal(store.read().queueWarnSec, 45);
+    assert.equal(store.read().subagentStallMin, 10);
     assert.equal(store.read().cacheIndicator, 'bar');
-    store.update({ cacheWarnMin: 998, cacheColdMin: 999, queueWarnSec: 999 });
+    store.update({ subagentStallMin: 121 });
+    assert.equal(store.read().subagentStallMin, 10);
+    store.update({ cacheWarnMin: 998, cacheColdMin: 999, queueWarnSec: 999, subagentStallMin: 120 });
     assert.equal(store.read().cacheWarnMin, 998);
     assert.equal(store.read().cacheColdMin, 999);
     assert.equal(store.read().queueWarnSec, 999);
+    assert.equal(store.read().subagentStallMin, 120);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
@@ -564,6 +572,8 @@ test('cache warning thresholds, cache indicator (icon/ring/bar) and queue warnin
   assert.ok(settingsHtml.indexOf('data-preview-group="turn"') < settingsHtml.indexOf('data-setting-card="showQueueWarnings"'), 'queue warning card should sit in the alert section below turn metrics');
   assert.match(settingsHtml, /setting-threshold-card" data-setting-card="showCacheWarnings"[\s\S]*name="cacheWarnMin"[^>]*max="998"[\s\S]*name="cacheColdMin"[^>]*max="999"/);
   assert.match(settingsHtml, /setting-threshold-card" data-setting-card="showQueueWarnings"[\s\S]*name="queueWarnSec"[^>]*max="999"/);
+  assert.match(settingsHtml, /setting-threshold-card metric-setting" data-setting-card="showSubagentAlerts"[\s\S]*aria-describedby="help-subagent-alerts"[\s\S]*name="subagentStallMin"[^>]*min="1"[^>]*max="120"/);
+  assert.match(UI_HTML, /\.sidebar-alert-diag\s*\{[^}]*white-space:\s*pre-wrap;/);
   assert.match(UI_HTML, /\.setting-thresholds \{ display: inline-flex; align-items: center; gap: 5px; min-width: 0;/);
   assert.match(UI_HTML, /\.setting-threshold-card\[data-checked="false"\] \.setting-thresholds \{ opacity: \.42; pointer-events: none; \}/);
   assert.match(UI_HTML, /select\.addEventListener\('input', \(\) => \{/);

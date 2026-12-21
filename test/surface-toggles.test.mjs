@@ -38,6 +38,7 @@ test('surface toggle defaults, validation, and legacy migrations work cleanly', 
   // Legacy alert settings migrate showAlertCapsule to false only when both alert items were off.
   assert.equal(normalizeSettings({ showRequestErrors: false, showQueueWarnings: false }).showAlertCapsule, false);
   assert.equal(normalizeSettings({ showRequestErrors: false, showQueueWarnings: true }).showAlertCapsule, true);
+  assert.equal(normalizeSettings({ showRequestErrors: false, showQueueWarnings: false, showSubagentAlerts: true }).showAlertCapsule, true);
 
   // Store update auto-enables showUsageSidebar when enabling a sidebar usage chart directly.
   const dir = mkdtempSync(join(tmpdir(), 'agy-surface-'));
@@ -103,6 +104,8 @@ test('consumer predicates gate quota, usage, alert, and conversation polling acc
   assert.equal(hasDeckConversationConsumer({ ...allOff, inputPet: true }), true);
   assert.equal(hasSidebarConversationConsumer({ ...allOff, showSessionSidebar: true }), true);
   assert.equal(hasSidebarConversationConsumer({ ...allOff, showAlertSidebar: true }), true);
+  assert.equal(hasDeckAlertConsumer({ ...allOff, showAlertCapsule: true, showRequestErrors: false, showQueueWarnings: false, showSubagentAlerts: true }), true);
+  assert.equal(hasDeckAlertConsumer({ ...allOff, showAlertCapsule: true, showRequestErrors: false, showQueueWarnings: false, showSubagentAlerts: false }), false);
 });
 
 test('renderAlerts gates capsule pill on showAlertCapsule while preserving alertView for sidebar', () => {

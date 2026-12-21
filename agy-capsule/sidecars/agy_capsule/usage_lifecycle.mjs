@@ -24,7 +24,7 @@ export function hasUsageConsumers(prefs) {
 }
 
 export function hasAlertItemsEnabled(prefs) {
-  return prefs.showRequestErrors !== false || prefs.showQueueWarnings !== false;
+  return prefs.showRequestErrors !== false || prefs.showQueueWarnings !== false || prefs.showSubagentAlerts !== false;
 }
 
 export function hasDeckAlertConsumer(prefs) {

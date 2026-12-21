@@ -55,6 +55,11 @@ const PV_CARD_PREVIEW = {
     <span class="pv-pill">${PV_SVG.clock}<span>85%</span></span>
     <span class="pv-pill pv-pill-queue">${PV_SVG.clock}<span data-queue-pv>×2 30s</span></span>
   </div>`,
+  showSubagentAlerts: `<div class="pv-subagent-strip">
+    <span class="pv-pill">${PV_SVG.db}<span>42%</span></span>
+    <span class="pv-pill">${PV_SVG.clock}<span>85%</span></span>
+    <span class="pv-pill pv-pill-subagent">${PV_SVG.warn}<span data-subagent-pv>5m</span></span>
+  </div>`,
   showRequestMetrics: `<div class="pv-req-line">
     <div class="pv-pill pv-req-pill pv-req-box">
       <div class="pv-req-top"><span>TTFT 1.0s–3.0s</span><span><b>100.0 tok/s</b></span></div>
@@ -250,7 +255,7 @@ export function createSidebarHtml({ version: CURRENT_VERSION, releasesUrl: RELEA
     .sidebar-alert-title { font-weight: 600; color: #f47067; }
     .sidebar-alert[data-alert-mode="queue"] .sidebar-alert-title { color: #e3b341; }
     .sidebar-alert-detail { color: var(--foreground, #ebebeb); opacity: .9; word-break: break-word; }
-    .sidebar-alert-diag { font-size: 11px; color: var(--muted-foreground, #8e8e93); word-break: break-word; }
+    .sidebar-alert-diag { font-size: 11px; color: var(--muted-foreground, #8e8e93); word-break: break-word; white-space: pre-wrap; }
     .sidebar-alert-diag:empty { display: none; }
     .sidebar-empty {
       display: flex;
@@ -767,12 +772,13 @@ export function createSidebarHtml({ version: CURRENT_VERSION, releasesUrl: RELEA
     [data-setting-card="showContextWarnings"][data-checked="true"] .pv-cw-2 .pv-cw-val { color: #d4940a; font-weight: 600; }
     [data-setting-card="showContextWarnings"][data-checked="true"] .pv-cw-3 .pv-cw-val { color: #e06c75; font-weight: 600; }
     /* Request failure capsule: unchecked hides 3rd error pill, checked shows it */
-    .pv-err-strip, .pv-queue-strip { display: flex; align-items: center; gap: 6px; }
-    .pv-err-strip .pv-pill, .pv-queue-strip .pv-pill { flex: 0 0 auto; }
+    .pv-err-strip, .pv-queue-strip, .pv-subagent-strip { display: flex; align-items: center; gap: 6px; }
+    .pv-err-strip .pv-pill, .pv-queue-strip .pv-pill, .pv-subagent-strip .pv-pill { flex: 0 0 auto; }
     .pv-pill-err { color: #e06c75; background: rgba(224,108,117,.14); font-weight: 600; max-width: 120px; opacity: 1; overflow: hidden; transition: max-width .22s ease, opacity .18s ease, padding .22s ease; }
     [data-setting-card="showRequestErrors"][data-checked="false"] .pv-pill-err { max-width: 0; opacity: 0; padding-left: 0; padding-right: 0; }
-    .pv-pill-queue { color: light-dark(#d97706, #d4940a); background: rgba(212,148,10,.14); font-weight: 600; max-width: 140px; opacity: 1; overflow: hidden; transition: max-width .22s ease, opacity .18s ease, padding .22s ease; }
-    [data-setting-card="showQueueWarnings"][data-checked="false"] .pv-pill-queue { max-width: 0; opacity: 0; padding-left: 0; padding-right: 0; }
+    .pv-pill-queue, .pv-pill-subagent { color: light-dark(#d97706, #d4940a); background: rgba(212,148,10,.14); font-weight: 600; max-width: 140px; opacity: 1; overflow: hidden; transition: max-width .22s ease, opacity .18s ease, padding .22s ease; }
+    [data-setting-card="showQueueWarnings"][data-checked="false"] .pv-pill-queue,
+    [data-setting-card="showSubagentAlerts"][data-checked="false"] .pv-pill-subagent { max-width: 0; opacity: 0; padding-left: 0; padding-right: 0; }
     .pv-req-line { display: flex; }
     .pv-req-pill { flex: 1; display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 4px 8px; transition: opacity .18s ease; }
     .pv-req-pill b { font-weight: 500; color: color-mix(in srgb, var(--foreground, #ebebeb) 88%, transparent); }
@@ -1736,6 +1742,27 @@ export function createSidebarHtml({ version: CURRENT_VERSION, releasesUrl: RELEA
             <span class="setting-num-dot setting-num-warn" aria-hidden="true"></span>
             <input id="setting-queue-warn-sec" name="queueWarnSec" type="number" min="1" max="999" step="1" value="${DEFAULT_SETTINGS.queueWarnSec}" inputmode="numeric" />
             <span class="setting-num-unit">s</span>
+          </label>
+        </div>
+        <button type="button" class="pv-edit-btn" data-threshold-edit aria-label="Edit">${PV_SVG.edit}</button>
+      </div>
+    </div>
+    <div class="setting-card setting-threshold-card metric-setting" data-setting-card="showSubagentAlerts" data-checked="${DEFAULT_SETTINGS.showSubagentAlerts}" data-editing="false">
+      <div class="setting-head" tabindex="0" aria-describedby="help-subagent-alerts">
+        <label class="setting-check">
+          <input id="setting-subagent-alerts" name="showSubagentAlerts" type="checkbox"${DEFAULT_SETTINGS.showSubagentAlerts ? ' checked' : ''} aria-describedby="help-subagent-alerts" />
+          <span data-i18n="showSubagentAlerts"></span>
+        </label>
+        <span class="setting-help-dot" aria-hidden="true">?</span>
+      </div>
+      <div class="metric-help" id="help-subagent-alerts" role="tooltip" data-i18n="showSubagentAlertsTip"></div>
+      <div class="pv-threshold-row">
+        <div class="setting-preview" aria-hidden="true">${PV_CARD_PREVIEW.showSubagentAlerts}</div>
+        <div class="setting-thresholds">
+          <label class="setting-num" data-input-setting="subagentStallMin">
+            <span class="setting-num-dot setting-num-warn" aria-hidden="true"></span>
+            <input id="setting-subagent-stall-min" name="subagentStallMin" type="number" min="1" max="120" step="1" value="${DEFAULT_SETTINGS.subagentStallMin}" inputmode="numeric" />
+            <span class="setting-num-unit">m</span>
           </label>
         </div>
         <button type="button" class="pv-edit-btn" data-threshold-edit aria-label="Edit">${PV_SVG.edit}</button>
@@ -3194,6 +3221,8 @@ export function createSidebarHtml({ version: CURRENT_VERSION, releasesUrl: RELEA
       if (pvCtxCrit) pvCtxCrit.textContent = criticalPct + '%';
       const pvQueue = document.querySelector('[data-queue-pv]');
       if (pvQueue) pvQueue.textContent = '×2 ' + (prefs.queueWarnSec ?? 30) + 's';
+      const pvSubagent = document.querySelector('[data-subagent-pv]');
+      if (pvSubagent) pvSubagent.textContent = (prefs.subagentStallMin ?? 5) + 'm';
       const pvCacheHit = document.querySelector('[data-cache-hit-pv]');
       if (pvCacheHit) pvCacheHit.textContent = prefs.cacheHitDecimal === true ? '78.5%' : '78%';
       const bubbleColorOn = prefs.customBubbleColorEnabled === true;
@@ -3403,7 +3432,7 @@ export function createSidebarHtml({ version: CURRENT_VERSION, releasesUrl: RELEA
       for (const k of ['showUsageActivity', 'showModelUsage', 'showQuotaHistory']) setDim(k, !usageSide);
       setDim('usageTooltipDelay', !usageCap && !usageSide);
       const alertBothOff = prefs.showAlertCapsule === false && prefs.showAlertSidebar === false;
-      for (const k of ['showRequestErrors', 'showQueueWarnings']) setDim(k, alertBothOff);
+      for (const k of ['showRequestErrors', 'showQueueWarnings', 'showSubagentAlerts']) setDim(k, alertBothOff);
 
       const statsContextEl = document.getElementById('stats-context');
       if (statsContextEl) statsContextEl.hidden = !sessSide;
@@ -3489,9 +3518,10 @@ export function createSidebarHtml({ version: CURRENT_VERSION, releasesUrl: RELEA
             patch.showUsageActivity = true;
             patch.showModelUsage = true;
           }
-          if (scope === 'alert' && nextVal && prefs.showRequestErrors === false && prefs.showQueueWarnings === false) {
+          if (scope === 'alert' && nextVal && prefs.showRequestErrors === false && prefs.showQueueWarnings === false && prefs.showSubagentAlerts === false) {
             patch.showRequestErrors = true;
             patch.showQueueWarnings = true;
+            patch.showSubagentAlerts = true;
           }
           const nextCapsule = key === pair.capsule ? nextVal : prefs[pair.capsule] === true;
           const nextSidebar = key === pair.sidebar ? nextVal : prefs[pair.sidebar] === true;
@@ -3629,14 +3659,15 @@ export function createSidebarHtml({ version: CURRENT_VERSION, releasesUrl: RELEA
             applyAutoCollapse(patch, 'usage', prefs.showUsageCapsule === true, false);
           }
         }
-        if (select.name === 'showRequestErrors' || select.name === 'showQueueWarnings') {
+        if (select.name === 'showRequestErrors' || select.name === 'showQueueWarnings' || select.name === 'showSubagentAlerts') {
           const nextErr = select.name === 'showRequestErrors' ? value : prefs.showRequestErrors !== false;
           const nextQueue = select.name === 'showQueueWarnings' ? value : prefs.showQueueWarnings !== false;
+          const nextSub = select.name === 'showSubagentAlerts' ? value : prefs.showSubagentAlerts !== false;
           if (value && prefs.showAlertCapsule === false && prefs.showAlertSidebar === false) {
             patch.showAlertCapsule = true;
             patch.showAlertSidebar = true;
             applyAutoCollapse(patch, 'alert', true, true);
-          } else if (!nextErr && !nextQueue && (prefs.showAlertCapsule !== false || prefs.showAlertSidebar !== false)) {
+          } else if (!nextErr && !nextQueue && !nextSub && (prefs.showAlertCapsule !== false || prefs.showAlertSidebar !== false)) {
             patch.showAlertCapsule = false;
             patch.showAlertSidebar = false;
             applyAutoCollapse(patch, 'alert', false, false);
@@ -4632,7 +4663,7 @@ export function createSidebarHtml({ version: CURRENT_VERSION, releasesUrl: RELEA
         ? presentation.turnMetricsText(d.turnMetrics, labels, now).elapsed : '';
       const sig = JSON.stringify([prefsSig, d.contextTokens, d.maxContextTokens, d.cachedIn, d.uncachedIn,
         d.turn0Tokens, d.totalOutputTokens, d.totalThinkingTokens, d.contextEstimate, generation, d.avgTps, d.tpsStdDev,
-        d.compactionCount, d.conversationUsage, d.turnMetrics, alert.contextTone, alert.contextTip, elapsed]);
+        d.compactionCount, d.conversationUsage, d.turnMetrics, d.subagentAlerts, alert.contextTone, alert.contextTip, elapsed]);
       if (sig !== statsSig) {
         presentation.renderContextTooltips(panel, d, labels);
         presentation.renderAlerts(document.body, d, prefs, labels, now);
