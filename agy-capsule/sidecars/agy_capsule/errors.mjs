@@ -1,3 +1,15 @@
+// Visible failure kinds surfaced by the alert capsule (excludes 'none', 'canceled', 'context_overflow').
+export const VISIBLE_ERROR_KINDS = Object.freeze([
+  'quota_exhausted',
+  'rate_limited',
+  'request_timeout',
+  'network_error',
+  'auth_error',
+  'service_unavailable',
+  'output_limit',
+  'unknown',
+]);
+
 // Classify the latest reported model-request error, never inferred from quota %.
 export function classifyRequestError(value = '') {
   const text = String(value || '').trim();
