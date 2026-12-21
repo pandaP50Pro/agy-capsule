@@ -191,14 +191,15 @@ test('GitHub rate limits without a usable deadline back off and eventually wait 
   assert.equal(calls, 6);
 });
 
-test('the version notification and footer capsule settings default on for old settings and persist only booleans', t => {
+test('the version notification defaults off on this fork while capsule opt-in stays intact and persists only booleans', t => {
   const dir = mkdtempSync(join(tmpdir(), 'agy-version-setting-'));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   const path = join(dir, 'settings.json');
   writeFileSync(path, '{"language":"zh-TW"}');
   const store = createSettingsStore(path);
-  assert.equal(store.read().notifyUpdates, true);
+  assert.equal(store.read().notifyUpdates, false);
   assert.equal(store.read().showUpdateCapsule, true);
+  assert.equal(store.update({ notifyUpdates: true }).notifyUpdates, true);
   assert.equal(store.update({ notifyUpdates: false }).notifyUpdates, false);
   assert.equal(store.read().showUpdateCapsule, true, 'toggling notifyUpdates keeps showUpdateCapsule intact');
   assert.equal(store.update({ showUpdateCapsule: false }).showUpdateCapsule, false);
@@ -255,7 +256,7 @@ test('turning off update alerts hides every footer update state without changing
 
 test('sidebar renders all three languages, dismisses automatic prompts and reports manual results even after opt-out', async () => {
   const ids = ['check', 'notify', 'capsule', 'status', 'notice', 'available', 'release', 'dismiss', 'update',
-    'copy-diagnostics', 'copy-prompt', 'copy-status', 'diagnostics'];
+    'copy-diagnostics', 'copy-prompt', 'copy-status', 'diagnostics', 'fork-warning'];
   const nodes = Object.fromEntries(ids.map(id => {
     assert.match(UI_HTML, new RegExp('id="version-' + id + '"'));
     return [id, {
@@ -269,7 +270,7 @@ test('sidebar renders all three languages, dismisses automatic prompts and repor
   }));
   assert.doesNotMatch(UI_HTML, /setting-notify-updates|data-setting-card="notifyUpdates"|version-setting-help/);
   assert.ok(UI_HTML.includes(`id="version-number">v${CURRENT_VERSION}</strong>`));
-  assert.match(UI_HTML, /class="pv-swatch" id="version-notify" aria-pressed="true" data-active="true"/);
+  assert.match(UI_HTML, /class="pv-swatch" id="version-notify" aria-pressed="false" data-active="false"/);
   assert.match(UI_HTML, /class="pv-swatch" id="version-capsule" aria-pressed="true" data-active="true" data-toggle-setting="showUpdateCapsule"/);
   assert.match(UI_HTML, /class="version-head" role="status" aria-atomic="true">\s*<strong id="version-available"><\/strong>\s*<a class="version-link" id="version-release"[^>]*><\/a>\s*<p class="version-feedback" id="version-status">/);
   assert.match(UI_HTML, /id="version-release" target="_blank" rel="noopener noreferrer"/);
@@ -307,6 +308,8 @@ test('sidebar renders all three languages, dismisses automatic prompts and repor
     return new Promise(resolve => { resolveInstall = resolve; });
   }, () => now, 'win32 10.0.26100');
   setLanguage('en', true, true);
+  assert.equal(nodes['fork-warning'].hidden, false, 'fork warning shows when update alerts are enabled');
+  assert.match(nodes['fork-warning'].textContent, /Lumidarin\/agy-capsule/);
   assert.equal(nodes.notify.textContent, 'Update alerts');
   assert.equal(nodes.notify.dataset.active, 'true');
   assert.equal(nodes.notify.attributes['aria-pressed'], 'true');
@@ -315,14 +318,21 @@ test('sidebar renders all three languages, dismisses automatic prompts and repor
   assert.equal(nodes.capsule.attributes['aria-pressed'], 'true');
   for (const preference of [true, false]) {
     setLanguage('en', true, preference);
+    assert.equal(nodes['fork-warning'].hidden, false);
     assert.equal(nodes.capsule.disabled, false);
     setLanguage('en', false);
+    assert.equal(nodes['fork-warning'].hidden, true, 'fork warning hides when update alerts are off and no update card is shown');
     assert.equal(nodes.capsule.disabled, true);
     assert.equal(nodes.capsule.dataset.active, 'false');
     assert.equal(nodes.capsule.attributes['aria-pressed'], 'false');
     assert.equal(capsuleState, preference, 'disabling alerts preserves the saved capsule choice');
     nodes.capsule.click();
     assert.deepEqual(saved, [], 'the disabled capsule control cannot change the saved choice');
+    setLanguage('zh-CN', true);
+    assert.equal(nodes['fork-warning'].hidden, false);
+    assert.match(nodes['fork-warning'].textContent, /自定义 Fork/);
+    setLanguage('zh-TW', true);
+    assert.match(nodes['fork-warning'].textContent, /自訂 Fork/);
     setLanguage('en', true);
     assert.equal(nodes.capsule.disabled, false);
     assert.equal(nodes.capsule.dataset.active, String(preference));

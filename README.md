@@ -1,3 +1,12 @@
+> [!NOTE]
+> **Fork 增强版说明（[pandaP50Pro/agy-capsule](https://github.com/pandaP50Pro/agy-capsule)）**
+> 本仓库基于 [Lumidarin/agy-capsule](https://github.com/Lumidarin/agy-capsule)（MIT 协议，完整保留原 [LICENSE](./LICENSE) 与 [THIRD-PARTY-NOTICES.md](./agy-capsule/THIRD-PARTY-NOTICES.md)）进行个人实验性维护，新增以下功能：
+> - **步骤级报错与输出超限解析**：支持解析本地 SQLite `steps.error_details` 与 `ERROR_MESSAGE`（如思考+输出打满上限被丢弃），自动重试恢复后消警。
+> - **父对话聚合子 Agent / Swarm 异常与卡顿预警**：复用底栏第三警报胶囊与侧栏提醒卡（优先级：`父报错 > 子 Agent 报错 > 子 Agent 卡顿 > 父首字等待`），自动过滤已结束/被 kill 及 `swarm_wait` 空闲 Worker；可在侧栏 **设置 → 提醒** 开关与调整卡顿阈值（默认 `5` 分钟）。
+> - **默认关闭上游自动更新**：为避免一键更新覆盖本分支新增功能，默认关闭自动检查更新（开启时侧栏会显示覆写风险提示）。
+>
+> **安装方式**：在终端执行 `git clone https://github.com/pandaP50Pro/agy-capsule.git ~/agy-capsule && cd ~/agy-capsule && sh install.sh`（Windows 运行 `install.bat`，或解压离线源码 ZIP 后运行对应脚本），CDP 启动器设置与下方原版指南一致。使用中遇到本分支相关问题请在本仓库提 Issue。
+
 <p align="center">
   <img src="agy-capsule/logo.svg" width="76" alt="" />
 </p>

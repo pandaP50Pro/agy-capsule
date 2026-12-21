@@ -508,6 +508,8 @@ export function createSidebarHtml({ version: CURRENT_VERSION, releasesUrl: RELEA
     .version-panel :is(button, a):focus-visible { outline: 2px solid #388bfd; outline-offset: 1px; }
     .version-feedback { margin: 0; line-height: 1.5; }
     .version-feedback:not(:empty) { margin-top: 5px; }
+    .version-fork-warning { margin-top: 7px; padding: 7px 10px; border-radius: 8px; border: 1px solid color-mix(in srgb, #d4940a 42%, var(--border, #555)); background: color-mix(in srgb, #d4940a 12%, var(--card, #222225)); color: var(--foreground, #ebebeb); font-size: 11.5px; line-height: 1.45; }
+    .version-fork-warning[hidden] { display: none; }
     .version-notice { margin-top: 7px; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--border, #555); background: var(--card, #222225); }
     .version-notice:is([data-state="check-error"], [data-state="error"]) { border-color: color-mix(in srgb, #ec854d 36%, var(--border, #555)); }
     .version-actions { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 6px; min-height: 26px; }
@@ -1289,6 +1291,7 @@ export function createSidebarHtml({ version: CURRENT_VERSION, releasesUrl: RELEA
         <button type="button" class="pv-swatch" id="version-check" aria-describedby="version-status"></button>
       </div>
     </div>
+    <div class="version-fork-warning" id="version-fork-warning" role="note" hidden></div>
     <div class="version-notice" id="version-notice" hidden>
       <div class="version-actions">
         <span class="version-icon" aria-hidden="true">

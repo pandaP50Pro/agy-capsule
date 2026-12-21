@@ -15,6 +15,7 @@ export function createVersionPanel(root, check, saveSettings, install, now = Dat
   const copyStatus = get('copy-status');
   const diagnosticsField = get('diagnostics');
   const summaryList = get('summary');
+  const forkWarning = get('fork-warning');
   const escHtml = value => String(value ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   let t = {}, enabled = false, capsuleEnabled = true, nextAutoAt = 0;
   let autoBusy = false, manualBusy = false, manualResult, update, dismissed;
@@ -52,6 +53,10 @@ export function createVersionPanel(root, check, saveSettings, install, now = Dat
       capsuleToggle.title = t.versionCapsuleHelp;
       capsuleToggle.dataset.active = String(enabled && capsuleEnabled);
       capsuleToggle.setAttribute('aria-pressed', String(enabled && capsuleEnabled));
+    }
+    if (forkWarning) {
+      forkWarning.hidden = !(enabled || showUpdate);
+      setText(forkWarning, t.versionForkWarning || '');
     }
     updateButton.hidden = !checkFailed && !['available', 'updating', 'error'].includes(state);
     setText(updateButton, state === 'updating' ? t.versionUpdating : checkFailed || installFailed ? t.versionRetry : t.versionUpdate);
