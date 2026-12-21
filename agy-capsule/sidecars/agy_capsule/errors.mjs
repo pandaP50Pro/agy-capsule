@@ -7,6 +7,7 @@ export function classifyRequestError(value = '') {
   // Go context.Canceled (client aborted the stream) is always caller-side; deadlines are matched below.
   if (/\bcontext cancel(?:ed|led)\b|user cancel(?:led|ed)|cancel(?:led|ed) by user|request was aborted|AbortError/i.test(text)) return result('canceled');
   if (/\b(?:deadline[ _]exceeded|(?:idle|request|connect(?:ion)?|i\/o) timeout|timed out|ETIMEDOUT|TimeoutError)\b/i.test(text)) return result('request_timeout');
+  if (/exceeded(?:\s+the)?\s+output\s+token\s+limit|output\s+token\s+limit\s+exceeded/i.test(text)) return result('output_limit');
   if (/input token count(?:\s*\([^)]*\)|\s+[\d,]+)?\s+exceeds|context\s*(?:window|length|tokens?|limit|size|capacity)?.{0,35}(?:exceed|too long)|maximum context length|prompt exceeds maximum context length|prompt (?:is )?too long|max_tokens exceeded/i.test(text)) return result('context_overflow');
   if (/UNAUTHENTICATED|PERMISSION_DENIED|\b401\b|\b403\b|invalid api key|credentials expired|permission denied/i.test(text)) return result('auth_error');
   if (/UNAVAILABLE|\b50[234]\b|server overloaded|high demand|Bad Gateway|Service Unavailable/i.test(text)) return result('service_unavailable');

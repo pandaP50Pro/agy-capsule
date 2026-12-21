@@ -177,6 +177,54 @@ export function parseGenRow(idx, data, includeTurnMetrics = true) {
   };
 }
 
+function decodeUtf8Field(buf, fieldNum) {
+  if (!(buf instanceof Uint8Array) || !buf.length) return '';
+  const val = parsePbMap(Buffer.from(buf.buffer, buf.byteOffset, buf.byteLength)).get(fieldNum)?.[0];
+  return Buffer.isBuffer(val) ? val.toString('utf8').trim() : '';
+}
+
+export function extractStepErrorText(step) {
+  if (!step) return '';
+  try {
+    if (step.step_type === 17 && step.step_payload?.length) {
+      const top = parsePbMap(Buffer.from(step.step_payload));
+      const f24 = top.get(24)?.[0];
+      if (Buffer.isBuffer(f24) && f24.length) {
+        const msg = parsePbMap(f24);
+        const nested = decodeUtf8Field(msg.get(3)?.[0], 2);
+        if (nested) return nested;
+        const direct = msg.get(2)?.[0] || msg.get(1)?.[0];
+        if (Buffer.isBuffer(direct)) return direct.toString('utf8').trim();
+      }
+    }
+    if (step.step_type === 15 && step.status === 7) {
+      const fromDetails = decodeUtf8Field(step.error_details, 2);
+      if (fromDetails) return fromDetails;
+      if (step.step_payload?.length) {
+        const f31 = parsePbMap(Buffer.from(step.step_payload)).get(31)?.[0];
+        const fromPayload = decodeUtf8Field(f31, 2);
+        if (fromPayload) return fromPayload;
+      }
+    }
+  } catch {
+    return '';
+  }
+  return '';
+}
+
+function visibleLocalStepError(steps) {
+  const errStep = steps.findLast(step => step.stepErrorText);
+  if (!errStep) return classifyRequestError();
+  const error = classifyRequestError(errStep.stepErrorText);
+  if (error.kind === 'none') return error;
+  const failedAt = errStep.recordedCompletedAtMs || errStep.terminalAtMs || errStep.createdAtMs;
+  const resumed = steps.some(step => step.idx > errStep.idx && step.step_type === 15 &&
+    (step.status === 8 || (step.status === 3 && step.generatingAtMs > 0)) &&
+    (!errStep.executionId || !step.executionId || step.executionId === errStep.executionId) &&
+    (!failedAt || !step.createdAtMs || step.createdAtMs >= failedAt));
+  return resumed ? classifyRequestError() : error;
+}
+
 function visibleLocalRequestError(request, steps) {
   const error = request?.requestError ?? classifyRequestError();
   if (error.kind === 'none' || !request.stepIndices.length) return error;
@@ -197,6 +245,7 @@ export function readConversationSnapshot(dbPath, includeTurnMetrics = true) {
   let rawRows = [];
   let cpRows = [];
   let lastStepEpochMs = 0;
+  let latestStepIdx = null;
   let userStepIndex = null;
   let turnSteps = [];
   let metricsUserStepIndex = null;
@@ -209,6 +258,11 @@ export function readConversationSnapshot(dbPath, includeTurnMetrics = true) {
       // CortexTrajectoryMetadata.parent_conversation_id=5, subagent_spec=8.
       subagent = !!(meta.get(5)?.[0]?.length && meta.get(8)?.[0]?.length);
     }
+    const stepCols = new Set(db.prepare('PRAGMA table_info(steps)').all().map(col => col.name));
+    const stepSelect = ['idx', 'step_type', 'status', 'metadata',
+      ...(stepCols.has('error_details') ? ['error_details'] : []),
+      ...(stepCols.has('step_payload') ? ['step_payload'] : []),
+    ].join(', ');
     rawRows = db.prepare('SELECT idx, data FROM gen_metadata ORDER BY idx ASC').all();
     cpRows = db.prepare('SELECT idx FROM steps WHERE step_type = 23 ORDER BY idx DESC').all();
     // A queued user input is not a new running turn until AGY consumes it.
@@ -216,7 +270,7 @@ export function readConversationSnapshot(dbPath, includeTurnMetrics = true) {
     if (includeTurnMetrics) metricsUserStepIndex = db.prepare('SELECT idx FROM steps WHERE step_type = 14 ORDER BY idx DESC LIMIT 1').get()?.idx ?? null;
     const firstTurnStep = subagent ? 0 : userStepIndex ?? metricsUserStepIndex;
     if (firstTurnStep !== null) {
-      turnSteps = db.prepare('SELECT idx, step_type, status, metadata FROM steps WHERE idx >= ? ORDER BY idx').all(firstTurnStep).map(step => {
+      turnSteps = db.prepare(`SELECT ${stepSelect} FROM steps WHERE idx >= ? ORDER BY idx`).all(firstTurnStep).map(step => {
         const fields = parsePbMap(Buffer.from(step.metadata || []));
         const stamp = fields.get(7)?.[0] || fields.get(8)?.[0];
         const time = stamp ? parsePbMap(stamp) : new Map();
@@ -242,6 +296,7 @@ export function readConversationSnapshot(dbPath, includeTurnMetrics = true) {
           generatingAtMs: generating.length ? Math.min(...generating) : null,
           terminalAtMs: terminal.length ? Math.max(...terminal) : null,
           executionId: fields.get(12)?.[0]?.toString('utf8') || '',
+          stepErrorText: extractStepErrorText(step),
         };
       });
       if (db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='executor_metadata'").get()) {
@@ -251,13 +306,16 @@ export function readConversationSnapshot(dbPath, includeTurnMetrics = true) {
         });
       }
     }
-    const stepRow = db.prepare('SELECT metadata FROM steps ORDER BY idx DESC LIMIT 1').get();
-    if (stepRow?.metadata) {
-      const sm = parsePbMap(Buffer.from(stepRow.metadata));
-      if (sm.has(1)) {
-        const tsMap = parsePbMap(sm.get(1)[0]);
-        if (tsMap.has(1)) {
-          lastStepEpochMs = Number(tsMap.get(1)[0]) * 1000;
+    const stepRow = db.prepare('SELECT idx, metadata FROM steps ORDER BY idx DESC LIMIT 1').get();
+    if (stepRow) {
+      latestStepIdx = stepRow.idx;
+      if (stepRow.metadata) {
+        const sm = parsePbMap(Buffer.from(stepRow.metadata));
+        if (sm.has(1)) {
+          const tsMap = parsePbMap(sm.get(1)[0]);
+          if (tsMap.has(1)) {
+            lastStepEpochMs = Number(tsMap.get(1)[0]) * 1000;
+          }
         }
       }
     }
@@ -269,6 +327,7 @@ export function readConversationSnapshot(dbPath, includeTurnMetrics = true) {
       lastStepEpochMs = Math.max(statSync(dbPath).mtimeMs, existsSync(dbPath + '-wal') ? statSync(dbPath + '-wal').mtimeMs : 0);
     } catch {}
   }
+  const latestStepAtMs = lastStepEpochMs;
 
   const turns = [];
   let maxContextTokens = 0;
@@ -362,6 +421,11 @@ export function readConversationSnapshot(dbPath, includeTurnMetrics = true) {
     const childExecutors = executors.filter(item => item.executionId === executionId);
     turnQueue = summarizeTurnQueue(requests, steps, steps[0]?.idx, childExecutors, true);
     requestError = visibleLocalRequestError(requests.at(-1), steps);
+    if (requestError.kind === 'none') {
+      const lastExecIdx = steps.at(-1)?.idx ?? -1;
+      const trailingErrors = turnSteps.filter(step => step.step_type === 17 && !step.executionId && step.idx > lastExecIdx);
+      requestError = visibleLocalStepError(trailingErrors.length ? [...steps, ...trailingErrors] : steps);
+    }
     const execution = summarizeSubagentExecution(steps, childExecutors);
     if (execution) {
       let associationIncomplete = false;
@@ -382,6 +446,9 @@ export function readConversationSnapshot(dbPath, includeTurnMetrics = true) {
     turnQueue = summarizeTurnQueue(parsedRequests, turnSteps, userStepIndex, executors);
     turnSpeed = summarizeTurnSpeed(parsedRequests, turnSteps, userStepIndex);
     requestError = visibleLocalRequestError(latestTurnRequest, turnSteps);
+    if (requestError.kind === 'none') {
+      requestError = visibleLocalStepError(turnSteps);
+    }
     cacheMissCount = parsedRequests.filter(r =>
       r.contextTokens > 0
       && (userStepIndex === null || r.lastStepIndex < 0 || r.lastStepIndex >= userStepIndex)
@@ -407,6 +474,9 @@ export function readConversationSnapshot(dbPath, includeTurnMetrics = true) {
     conversationUsage.requests++;
   }
 
+  const userStep = userStepIndex !== null ? turnSteps.find(step => step.idx === userStepIndex) : null;
+  const lastUserStepAtMs = userStep ? (userStep.inputStartedAtMs || userStep.createdAtMs || null) : null;
+
   return {
     ...(subagent && { subagent: { model: parsedRequests.at(-1)?.modelDisplayName || '' } }),
     turnSpeed,
@@ -427,6 +497,9 @@ export function readConversationSnapshot(dbPath, includeTurnMetrics = true) {
     contextRequestIndex: latest.turn ?? null,
     maxContextTokens: subagent ? latest.maxContextTokens || 0 : maxContextTokens,
     lastStepEpochMs,
+    latestStepIdx,
+    latestStepAtMs,
+    lastUserStepAtMs,
     turn0Tokens,
     totalOutputTokens,
     totalThinkingTokens,

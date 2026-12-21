@@ -307,3 +307,82 @@ test('a TTFT linked to the current pending planner stops the clock even without 
   assert.deepEqual(f.snapshot().turnQueue.waits, [2], 'only the TTFT linked to a current planner is usable');
   assert.equal(f.snapshot().turnQueue.hasPendingPlanner, false);
 });
+
+test('classifyRequestError classifies output token limit discards as output_limit', () => {
+  assert.equal(classifyRequestError('response exceeded the output token limit').kind, 'output_limit');
+  assert.equal(
+    classifyRequestError('A response attempt was discarded because its combined reasoning and output exceeded the output token limit\nRetries remaining: 3').kind,
+    'output_limit'
+  );
+  assert.equal(classifyRequestError('output token limit exceeded').kind, 'output_limit');
+});
+
+test('SQLite extracts step-level error_details and ERROR_MESSAGE, clears on recovery, and handles malformed blobs', t => {
+  const dir = mkdtempSync(join(tmpdir(), 'agy-step-err-'));
+  const path = join(dir, 'subagent.db');
+  const db = new DatabaseSync(path);
+  t.after(() => {
+    db.close();
+    rmSync(dir, { recursive: true, force: true });
+  });
+  db.exec(`
+    CREATE TABLE trajectory_metadata_blob (id TEXT PRIMARY KEY, data BLOB);
+    CREATE TABLE steps (
+      idx INTEGER PRIMARY KEY,
+      step_type INTEGER,
+      status INTEGER,
+      metadata BLOB,
+      error_details BLOB,
+      step_payload BLOB
+    );
+    CREATE TABLE gen_metadata (idx INTEGER PRIMARY KEY, data BLOB);
+    CREATE TABLE executor_metadata (idx INTEGER PRIMARY KEY, data BLOB);
+  `);
+  // Mark as subagent (parent_conversation_id=5, subagent_spec=8)
+  db.prepare('INSERT INTO trajectory_metadata_blob VALUES (?, ?)').run(
+    'main',
+    Buffer.concat([field(5, Buffer.from('parent-conv')), field(8, Buffer.from('spec'))])
+  );
+  const metaWithExec = (created, execId, transitions = []) => Buffer.concat([
+    ts(1, created),
+    field(12, Buffer.from(execId)),
+    ...(transitions.length ? [field(26, Buffer.concat(transitions.map(([st, sec]) => trans(st, sec))))] : []),
+  ]);
+  const insertStep = db.prepare('INSERT OR REPLACE INTO steps VALUES (?,?,?,?,?,?)');
+  const execId = 'exec-1';
+  insertStep.run(18, 15, 7, metaWithExec(1700000100, execId, [[8, 1700000101], [7, 1700000820]]), field(2, Buffer.from('response exceeded the output token limit')), null);
+  const fullMsg = 'A response attempt was discarded because its combined reasoning and output exceeded the output token limit\nPlease keep your reasoning and response shorter\nRetries remaining: 3';
+  insertStep.run(19, 17, 3, metaWithExec(1700000820, execId, [[3, 1700000820]]), null, field(24, field(3, field(2, Buffer.from(fullMsg)))));
+  db.prepare('INSERT INTO gen_metadata VALUES (?, ?)').run(0, Buffer.concat([field(1, retry('')), integer(2, 18)]));
+
+  const errSnap = readConversationSnapshot(path, true);
+  assert.equal(errSnap.requestError.kind, 'output_limit');
+  assert.match(errSnap.requestError.diagnostic, /Retries remaining: 3/);
+  assert.equal(errSnap.latestStepIdx, 19);
+  assert.equal(errSnap.latestStepAtMs, 1700000820 * 1000);
+
+  // Recovery: subsequent planner step in same execution starts generating and finishes
+  insertStep.run(20, 15, 3, metaWithExec(1700000821, execId, [[8, 1700000822], [3, 1700000840]]), null, null);
+  const recovered = readConversationSnapshot(path, true);
+  assert.equal(recovered.requestError.kind, 'none');
+  assert.equal(recovered.latestStepIdx, 20);
+  assert.equal(recovered.latestStepAtMs, 1700000821 * 1000);
+
+  // Truncated / corrupt blobs never throw
+  insertStep.run(21, 15, 7, metaWithExec(1700000900, 'exec-2', [[7, 1700000901]]), Buffer.from([0xff, 0xff]), Buffer.from([0xff, 0xff]));
+  insertStep.run(22, 17, 3, metaWithExec(1700000902, 'exec-2', [[3, 1700000902]]), null, Buffer.from([0xfe, 0xff, 0xff]));
+  const corrupt = readConversationSnapshot(path, true);
+  assert.equal(corrupt.requestError.kind, 'none');
+  assert.equal(corrupt.latestStepIdx, 22);
+});
+
+test('minimal steps schema without error_details/step_payload populates latestStepIdx, latestStepAtMs, and lastUserStepAtMs', t => {
+  const f = waitFixture(t);
+  f.step(10, 14, 3, 1700000100);
+  f.step(11, 15, 2, 1700000105);
+  const snap = f.snapshot(false);
+  assert.equal(snap.requestError.kind, 'none');
+  assert.equal(snap.latestStepIdx, 11);
+  assert.equal(snap.latestStepAtMs, 1700000105 * 1000);
+  assert.equal(snap.lastUserStepAtMs, 1700000100 * 1000);
+});
