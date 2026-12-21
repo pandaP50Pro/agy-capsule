@@ -456,6 +456,7 @@ test('failure panel shares matched height and quota-style placement; countdown s
   assert.ok(deck.includes('const centeredLeft = pill.left + (pill.width - width) / 2;'));
   assert.ok(deck.includes('const left = Math.max(minLeft, Math.min(centeredLeft, maxRight - width));'));
   assert.ok(!deck.includes("grp.dataset.el === 'grpError' ? pill.right - width"));
+  assert.match(deck, /\.dk-error-pop\s*\{[^}]*max-height:[^}]*overflow-y:\s*auto/);
   assert.ok(UI_HTML.includes('<span data-stats-i18n="localizedTimeSample"></span>'));
   assert.ok(!UI_HTML.includes('<span data-i18n="localizedTimeSample"></span>'));
 });

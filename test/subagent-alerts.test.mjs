@@ -5,7 +5,9 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { createSubagentAlertMonitor } from '../agy-capsule/sidecars/agy_capsule/subagent_alerts.mjs';
+import { createSqliteSnapshotCache } from '../agy-capsule/sidecars/agy_capsule/sqlite_cache.mjs';
 import { toView } from '../agy-capsule/sidecars/agy_capsule/deck_injector.mjs';
+import { readFileSync } from 'node:fs';
 
 function makeSummariesDb(t) {
   const dir = mkdtempSync(join(tmpdir(), 'agy-subagent-alerts-'));
@@ -237,4 +239,72 @@ test('server inspectConversation aggregates child step errors into parent payloa
 
   const view = toView(parentRes);
   assert.deepEqual(view.subagentAlerts, parentRes.subagentAlerts);
+});
+
+test('review fixes: multi-DB fallback, transient error preserves last-good state without TTL suppression, bounded SQL projection, and >8 entry cache', t => {
+  const dir = mkdtempSync(join(tmpdir(), 'agy-subagent-fixes-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+
+  // 1. Multi-DB fallback: first summaries DB is empty (wrong product), second has the child
+  const emptySumPath = join(dir, 'empty-summaries.db');
+  const emptyDb = new DatabaseSync(emptySumPath);
+  emptyDb.exec('CREATE TABLE conversation_summaries (conversation_id TEXT PRIMARY KEY, agent_name TEXT, status TEXT, killed NUMERIC, last_modified_time DATETIME, step_count INTEGER, parent_conversation_id TEXT);');
+  emptyDb.close();
+
+  const realSumPath = join(dir, 'real-summaries.db');
+  const realDb = new DatabaseSync(realSumPath);
+  realDb.exec('CREATE TABLE conversation_summaries (conversation_id TEXT PRIMARY KEY, agent_name TEXT, status TEXT, killed NUMERIC, last_modified_time DATETIME, step_count INTEGER, parent_conversation_id TEXT);');
+  realDb.prepare('INSERT INTO conversation_summaries VALUES (?, ?, ?, ?, ?, ?, ?)').run(
+    'child-2', 'ide-worker', 'CASCADE_RUN_STATUS_RUNNING', 0, '2026-12-21T02:49:00.000Z', 7, 'parent-ide'
+  );
+  realDb.close();
+
+  let now = Date.parse('2026-12-21T02:50:00.000Z');
+  const monitor = createSubagentAlertMonitor({
+    summariesDbPaths: [emptySumPath, realSumPath],
+    resolveDbPath: id => `/db/${id}.db`,
+    readSnapshot: () => ({
+      requestError: { kind: 'output_limit', diagnostic: 'limit hit', retryAfterSec: null },
+      turnQueue: { turnTerminal: false },
+      latestStepIdx: 7,
+      latestStepAtMs: now - 10_000,
+    }),
+    now: () => now,
+    ttlMs: 2500,
+  });
+  const found = monitor.read('parent-ide');
+  assert.equal(found?.errors?.[0]?.name, 'ide-worker', 'continues to next summaries DB when earlier DB has no rows');
+
+  // 2. Transient DB read failure retains last-good cached value and retries immediately on next call once recovered
+  const badPath = join(dir, 'corrupt.db');
+  writeFileSync(badPath, 'corrupt');
+  now += 5000;
+  const duringTransient = monitor.read('parent-ide', { summariesDbPath: badPath });
+  assert.equal(duringTransient?.errors?.[0]?.name, 'ide-worker', 'retains last-good value on transient summaries DB error');
+  now += 100; // still within ttlMs, but transient failure must NOT suppress immediate retry
+  const recoveredEmpty = monitor.read('parent-ide', { summariesDbPath: emptySumPath });
+  assert.equal(recoveredEmpty, null, 'retries immediately after transient error without waiting for ttlMs');
+
+  // 3. Dedicated snapshot cache with maxEntries=32 retains >8 DB paths without evicting the first
+  let calls = 0;
+  const cache = createSqliteSnapshotCache(p => ({ p, n: ++calls }), { maxEntries: 32 });
+  const paths = [];
+  for (let i = 0; i < 12; i++) {
+    const p = join(dir, `c${i}.db`);
+    const d = new DatabaseSync(p);
+    d.exec('CREATE TABLE t (x INTEGER); INSERT INTO t VALUES (1);');
+    d.close();
+    paths.push(p);
+    cache.read(p, false);
+  }
+  const callsAfterWarm = calls;
+  cache.read(paths[0], false);
+  assert.equal(calls, callsAfterWarm, 'maxEntries=32 retains 12+ child DBs without evicting the first');
+
+  // 4. Static invariants: conditional SQL CASE projection & busy_timeout in conversation_db.mjs / subagent_alerts.mjs
+  const convSrc = readFileSync(new URL('../agy-capsule/sidecars/agy_capsule/conversation_db.mjs', import.meta.url), 'utf8');
+  const subSrc = readFileSync(new URL('../agy-capsule/sidecars/agy_capsule/subagent_alerts.mjs', import.meta.url), 'utf8');
+  assert.match(convSrc, /CASE WHEN step_type = 17 OR \(step_type = 15 AND status = 7\) THEN step_payload ELSE NULL END/);
+  assert.match(convSrc, /timeout:\s*150/);
+  assert.match(subSrc, /timeout:\s*150/);
 });

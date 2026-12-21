@@ -497,6 +497,7 @@ async function readSelectedConversation(convId, allowLatest, subagentOnly = fals
   const subagentAlerts = !subagentOnly && !side && !snapshot.subagent && needAlert && prefs.showSubagentAlerts !== false
     ? subagentMonitor.read(basename(dbPath, '.db'), {
       parentTurnStartMs: snapshot.lastUserStepAtMs || snapshot.turnMetrics?.startedAtMs || null,
+      summariesDbPath: join(dirname(dirname(dbPath)), 'conversation_summaries.db'),
     })
     : null;
   return {
@@ -513,11 +514,12 @@ async function readSelectedConversation(convId, allowLatest, subagentOnly = fals
 }
 
 const conversationCache = createSqliteSnapshotCache(readConversationSnapshot);
+const subagentSnapshotCache = createSqliteSnapshotCache(readConversationSnapshot, { maxEntries: 32 });
 const timelineCache = createSqliteSnapshotCache(readConversationTimeline);
 const subagentMonitor = createSubagentAlertMonitor({
   summariesDbPaths: conversationDirs.map(dir => join(dirname(dir), 'conversation_summaries.db')),
   resolveDbPath: id => resolveConversationDb(id, false),
-  readSnapshot: (path, includeTurnMetrics) => conversationCache.read(path, includeTurnMetrics),
+  readSnapshot: (path, includeTurnMetrics) => subagentSnapshotCache.read(path, includeTurnMetrics),
 });
 const THEME_HEX = Object.fromEntries(BUBBLE_COLOR_PRESETS.map(p => [p.id, p.hex]));
 const wantsTurnMetrics = prefs => prefs.showTurnMetrics || (petSupported && prefs.showDesktopPet);

@@ -366,7 +366,7 @@ test('SQLite extracts step-level error_details and ERROR_MESSAGE, clears on reco
   const recovered = readConversationSnapshot(path, true);
   assert.equal(recovered.requestError.kind, 'none');
   assert.equal(recovered.latestStepIdx, 20);
-  assert.equal(recovered.latestStepAtMs, 1700000821 * 1000);
+  assert.equal(recovered.latestStepAtMs, 1700000840 * 1000, 'latestStepAtMs reflects latest completion/transition timestamp, not only creation time');
 
   // Truncated / corrupt blobs never throw
   insertStep.run(21, 15, 7, metaWithExec(1700000900, 'exec-2', [[7, 1700000901]]), Buffer.from([0xff, 0xff]), Buffer.from([0xff, 0xff]));
@@ -444,4 +444,12 @@ test('alertView renders output_limit and enforces parent error > subagent error 
   const disabledSub = ui.alertView({ turnQueue: slowWait, subagentAlerts: subErrors }, { showSubagentAlerts: false, showQueueWarnings: true, queueWarnSec: 30 }, ui.dictionaries['zh-CN'], t0, true);
   assert.equal(disabledSub.mode, 'queue');
   assert.match(disabledSub.label, /等待/);
+
+  // 5. renderAlerts uses subagent stall heading (not First-token wait) for aria-label on subagent stalls
+  const pill = { attrs: {}, setAttribute(k, v) { this.attrs[k] = v; }, removeAttribute(k) { delete this.attrs[k]; }, title: '' };
+  const group = { hidden: true, dataset: {}, querySelector: () => pill };
+  const root = { dataset: {}, querySelectorAll: () => [], querySelector: sel => sel === '[data-el="grpError"]' ? group : null };
+  ui.renderAlerts(root, { subagentAlerts: runningSub }, { showAlertCapsule: true, showSubagentAlerts: true, subagentStallMin: 5 }, ui.dictionaries.en, t0, false);
+  assert.doesNotMatch(pill.attrs['aria-label'], /First-token wait/i);
+  assert.match(pill.attrs['aria-label'], /Subagent may be stalled/);
 });

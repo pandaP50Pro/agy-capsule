@@ -958,7 +958,9 @@ export function createPresentation(turnFactory = createTurnPresentation) {
     if (group) {
       group.hidden = !capsuleVisible;
       group.dataset.alertMode = capsuleVisible ? view.mode : 'none';
-      const prefix = view.mode === 'queue' ? t.queueHeading : t.requestFailure;
+      const prefix = view.mode === 'queue'
+        ? (view.queueCount > 0 ? t.queueHeading : (view.heading || t.queueHeading))
+        : t.requestFailure;
       const pill = group.querySelector('.dk-pill');
       pill.setAttribute('aria-label', `${prefix}: ${view.label}`);
       if (view.mode === 'queue') pill.removeAttribute('title');

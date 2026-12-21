@@ -241,7 +241,8 @@ function visibleLocalRequestError(request, steps) {
 }
 
 export function readConversationSnapshot(dbPath, includeTurnMetrics = true) {
-  const db = new DatabaseSync(dbPath, { readOnly: true });
+  const db = new DatabaseSync(dbPath, { readOnly: true, timeout: 150 });
+  db.exec('PRAGMA busy_timeout = 150');
   let rawRows = [];
   let cpRows = [];
   let lastStepEpochMs = 0;
@@ -260,8 +261,8 @@ export function readConversationSnapshot(dbPath, includeTurnMetrics = true) {
     }
     const stepCols = new Set(db.prepare('PRAGMA table_info(steps)').all().map(col => col.name));
     const stepSelect = ['idx', 'step_type', 'status', 'metadata',
-      ...(stepCols.has('error_details') ? ['error_details'] : []),
-      ...(stepCols.has('step_payload') ? ['step_payload'] : []),
+      ...(stepCols.has('error_details') ? ['CASE WHEN step_type = 15 AND status = 7 THEN error_details ELSE NULL END AS error_details'] : []),
+      ...(stepCols.has('step_payload') ? ['CASE WHEN step_type = 17 OR (step_type = 15 AND status = 7) THEN step_payload ELSE NULL END AS step_payload'] : []),
     ].join(', ');
     rawRows = db.prepare('SELECT idx, data FROM gen_metadata ORDER BY idx ASC').all();
     cpRows = db.prepare('SELECT idx FROM steps WHERE step_type = 23 ORDER BY idx DESC').all();
@@ -327,7 +328,14 @@ export function readConversationSnapshot(dbPath, includeTurnMetrics = true) {
       lastStepEpochMs = Math.max(statSync(dbPath).mtimeMs, existsSync(dbPath + '-wal') ? statSync(dbPath + '-wal').mtimeMs : 0);
     } catch {}
   }
-  const latestStepAtMs = lastStepEpochMs;
+  const latestTurnStep = latestStepIdx !== null ? turnSteps.find(step => step.idx === latestStepIdx) : turnSteps.at(-1);
+  const latestStepAtMs = Math.max(
+    lastStepEpochMs || 0,
+    latestTurnStep?.createdAtMs || 0,
+    latestTurnStep?.recordedCompletedAtMs || 0,
+    latestTurnStep?.terminalAtMs || 0,
+    latestTurnStep?.generatingAtMs || 0,
+  );
 
   const turns = [];
   let maxContextTokens = 0;

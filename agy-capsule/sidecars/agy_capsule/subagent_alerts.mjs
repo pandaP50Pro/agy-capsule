@@ -21,12 +21,18 @@ function parseTimestampMs(value) {
   return Number.isFinite(parsed) ? parsed : 0;
 }
 
-function queryActiveChildRows(summariesDbPaths, parentId) {
-  for (const path of summariesDbPaths) {
+function queryActiveChildRows(summariesDbPaths, parentId, preferredPath = '') {
+  const candidates = preferredPath
+    ? [preferredPath, ...summariesDbPaths.filter(path => path !== preferredPath)]
+    : summariesDbPaths;
+  let anySucceeded = false;
+  let anyFailed = false;
+  for (const path of candidates) {
     if (!path || !statSync(path, { throwIfNoEntry: false })?.isFile()) continue;
     let db;
     try {
-      db = new DatabaseSync(path, { readOnly: true });
+      db = new DatabaseSync(path, { readOnly: true, timeout: 150 });
+      db.exec('PRAGMA busy_timeout = 150');
       const rows = db.prepare(`
         SELECT conversation_id, agent_name, status, killed, last_modified_time, step_count
         FROM conversation_summaries
@@ -34,14 +40,18 @@ function queryActiveChildRows(summariesDbPaths, parentId) {
         ORDER BY last_modified_time DESC
         LIMIT ?
       `).all(parentId, MAX_CHILD_ROWS);
-      return rows;
+      anySucceeded = true;
+      if (rows.length > 0 || (preferredPath && path === preferredPath)) return { ok: true, rows };
     } catch {
-      return null;
+      anyFailed = true;
+      if (preferredPath && path === preferredPath) return { ok: false, rows: [] };
     } finally {
       try { db?.close(); } catch {}
     }
   }
-  return null;
+  if (anySucceeded) return { ok: true, rows: [] };
+  if (anyFailed) return { ok: false, rows: [] };
+  return { ok: true, rows: [] };
 }
 
 export function createSubagentAlertMonitor({
@@ -58,15 +68,19 @@ export function createSubagentAlertMonitor({
     cache.clear();
   }
 
-  function read(parentId, { parentTurnStartMs = null } = {}) {
+  function read(parentId, { parentTurnStartMs = null, summariesDbPath = '' } = {}) {
     if (typeof parentId !== 'string' || !parentId) return null;
     const nowMs = now();
     const cached = cache.get(parentId);
-    if (cached && cached.parentTurnStartMs === parentTurnStartMs && nowMs - cached.at < ttlMs) {
+    if (cached && cached.parentTurnStartMs === parentTurnStartMs && cached.summariesDbPath === summariesDbPath && nowMs - cached.at < ttlMs) {
       return cached.value;
     }
 
-    const rows = queryActiveChildRows(summariesDbPaths, parentId);
+    const query = queryActiveChildRows(summariesDbPaths, parentId, summariesDbPath);
+    if (!query.ok) {
+      return cached?.value ?? null;
+    }
+    const rows = query.rows;
     const errors = [];
     const running = [];
 
@@ -121,7 +135,7 @@ export function createSubagentAlertMonitor({
       const oldestKey = cache.keys().next().value;
       if (oldestKey !== undefined) cache.delete(oldestKey);
     }
-    cache.set(parentId, { at: nowMs, parentTurnStartMs, value });
+    cache.set(parentId, { at: nowMs, parentTurnStartMs, summariesDbPath, value });
     return value;
   }
 

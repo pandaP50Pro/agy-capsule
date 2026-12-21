@@ -526,7 +526,7 @@ function pageMount(d, childAnchor = null, mainOptions = null) {
         #deck-metrics-strip [data-el="grpError"] [data-alert-icon] { display: none; }
         #deck-metrics-strip [data-el="grpError"][data-alert-mode="error"] [data-alert-icon="error"],
         #deck-metrics-strip [data-el="grpError"][data-alert-mode="queue"] [data-alert-icon="queue"] { display: inline-block; }
-        #deck-metrics-strip .dk-error-pop { width: 240px; }
+        #deck-metrics-strip .dk-error-pop { width: 240px; max-height: min(60vh, 420px); overflow-y: auto; }
         #deck-metrics-strip .dk-error-heading { font-weight: 600; margin-bottom: 8px; color: var(--foreground, #ddd); }
         #deck-metrics-strip .dk-error-diagnostic { margin-top: 10px; padding-top: 8px; border-top: 1px solid var(--border, #444); white-space: pre-wrap; }
         #deck-metrics-strip .dk-error-diagnostic:empty { display: none; }
