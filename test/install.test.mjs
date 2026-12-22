@@ -162,4 +162,30 @@ test('fork scripts, install docs, BOM, and release workflow stay consistent', ()
   assert.match(releaseYml, /contents:\s*write/);
   assert.match(releaseYml, /plugin\.json/);
   assert.match(releaseYml, /gh release create/);
+  assert.match(releaseYml, /--notes-file/, 'release.yml uses --notes-file instead of heredoc delimiter');
+  assert.doesNotMatch(releaseYml, /EOF_RELEASE_BODY/, 'release.yml avoids static heredoc delimiter');
+  assert.match(releaseYml, /'cat-file',\s*'-t'|cat-file\s+-t|objecttype/, 'release.yml only reads tag contents for annotated tags');
+  const embeddedJs = releaseYml.match(/node --input-type=module - <<'EOF'\n([\s\S]*?)\n\s*EOF/);
+  assert.ok(embeddedJs, 'release.yml contains embedded ESM step');
+  const checkJs = spawnSync(process.execPath, ['--input-type=module', '--check'], { input: embeddedJs[1], encoding: 'utf8' });
+  assert.equal(checkJs.status, 0, checkJs.stderr);
+
+  for (const readme of ['README.md', 'README.en.md']) {
+    const text = readFileSync(new URL(`../${readme}`, import.meta.url), 'utf8');
+    assert.match(text, /https:\/\/github\.com\/pandaP50Pro\/agy-capsule\/releases/, `${readme} points Releases to fork`);
+    assert.match(text, /https:\/\/github\.com\/pandaP50Pro\/agy-capsule\/blob\/main\/docs\/macos-install\.md/, `${readme} points AI install to fork`);
+    assert.match(text, /https:\/\/github\.com\/pandaP50Pro\/agy-capsule\/blob\/main\/docs\/windows-install\.md/, `${readme} points Windows AI install to fork`);
+    assert.match(text, /https:\/\/github\.com\/pandaP50Pro\/agy-capsule\/blob\/main\/docs\/linux-install\.md/, `${readme} points Linux AI install to fork`);
+    assert.doesNotMatch(text, /https:\/\/github\.com\/Lumidarin\/agy-capsule\/blob\/main\/docs\//, `${readme} has no upstream AI-install links`);
+  }
+
+  if (process.platform !== 'win32') {
+    const badUpstream = spawnSync('sh', [releaseShPath, '1.11.302', "bad'ver"], { encoding: 'utf8' });
+    assert.notEqual(badUpstream.status, 0, 'release-fork.sh rejects invalid upstream-version');
+    assert.match(badUpstream.stderr, /upstream/i);
+
+    const missingNotes = spawnSync('sh', [releaseShPath, '1.11.302', '1.11.3', '/nonexistent/release-notes.md'], { encoding: 'utf8' });
+    assert.notEqual(missingNotes.status, 0, 'release-fork.sh rejects missing notes file');
+    assert.match(missingNotes.stderr, /notes file/i);
+  }
 });

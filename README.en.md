@@ -1,3 +1,12 @@
+> [!NOTE]
+> **Fork Notice ([pandaP50Pro/agy-capsule](https://github.com/pandaP50Pro/agy-capsule))**
+> This repository is a custom fork of [Lumidarin/agy-capsule](https://github.com/Lumidarin/agy-capsule) (MIT License; preserves the original [LICENSE](./LICENSE) and [THIRD-PARTY-NOTICES.md](./agy-capsule/THIRD-PARTY-NOTICES.md), currently based on upstream `v1.11.3`), adding:
+> - **Step-level error & output-limit parsing**: decodes local SQLite `steps.error_details` and `ERROR_MESSAGE` steps (such as responses discarded for exceeding the output token limit) and clears them automatically on recovery.
+> - **Parent-level subagent / Swarm error & stall alerts**: reuses the third footer alert capsule and sidebar alert card (`parent error > subagent error > subagent stall > parent first-token wait`), filtering out finished/killed and idle `swarm_wait` workers; configurable under **Settings → Alerts** (default stall threshold `5` min).
+> - **Self-contained fork updates & provenance**: built-in one-click updates point to `pandaP50Pro/agy-capsule` Releases so upstream updates never overwrite custom features; install scripts, sidebar, and composer update popovers clearly indicate fork provenance and upstream base version.
+>
+> **Install**: run `git clone https://github.com/pandaP50Pro/agy-capsule.git ~/agy-capsule && cd ~/agy-capsule && sh install.sh` (or `install.bat` on Windows, or send this fork's `docs/*-install.md` to Antigravity). Please file fork-specific issues in this repository.
+
 <p align="center">
   <img src="agy-capsule/logo.svg" width="76" alt="" />
 </p>
@@ -9,7 +18,7 @@
 </p>
 
 <p align="center">
-  <a href="./README.md">中文</a> · <b>English</b> · <a href="#installation">Install</a> · <a href="#context">Features</a> · <a href="#faq">FAQ</a> · <a href="https://github.com/Lumidarin/agy-capsule/releases">Releases</a>
+  <a href="./README.md">中文</a> · <b>English</b> · <a href="#installation">Install</a> · <a href="#context">Features</a> · <a href="#faq">FAQ</a> · <a href="https://github.com/pandaP50Pro/agy-capsule/releases">Releases</a>
 </p>
 
 <p align="center">
@@ -202,7 +211,7 @@ To translate Antigravity itself, choose one of these third-party patches. Each w
 - **Recommended**: [Antigravity-Chinese-Localization v2.34.0](https://github.com/antigravity-cn-community/Antigravity-Chinese-Localization/releases/tag/v2.34.0).
 - **Also tested and compatible**: [antigravity2-cn (commit `f7a0c4e`)](https://github.com/qqxpee/antigravity2-cn/tree/f7a0c4ebe088917bdc5121ac9b3bbad1c89b6059).
 
-If you run into a compatibility issue, please [report it on GitHub](https://github.com/Lumidarin/agy-capsule/issues). Include your Antigravity, agy-capsule, and localization patch versions, and where the problem appears so we can reproduce and follow up.
+If you run into a compatibility issue, please [report it on GitHub](https://github.com/pandaP50Pro/agy-capsule/issues). Include your Antigravity, agy-capsule, and localization patch versions, and where the problem appears so we can reproduce and follow up.
 
 ## Settings
 
@@ -233,7 +242,7 @@ Follow the [Windows installation guide](./docs/windows-install.md#english). It c
 To have an AI install it, send this to Antigravity:
 
 ```text
-Please install agy-capsule for me following https://github.com/Lumidarin/agy-capsule/blob/main/docs/windows-install.md
+Please install agy-capsule for me following https://github.com/pandaP50Pro/agy-capsule/blob/main/docs/windows-install.md
 ```
 
 ### macOS
@@ -243,7 +252,7 @@ Follow the [macOS installation guide](./docs/macos-install.md#english). It cover
 If you don't use Terminal, send this to Antigravity and let it install for you:
 
 ```text
-Please install agy-capsule for me following https://github.com/Lumidarin/agy-capsule/blob/main/docs/macos-install.md
+Please install agy-capsule for me following https://github.com/pandaP50Pro/agy-capsule/blob/main/docs/macos-install.md
 ```
 
 ### Linux
@@ -253,7 +262,7 @@ Follow the [Linux installation guide](./docs/linux-install.md#english). It cover
 To have an AI install it, send this to Antigravity:
 
 ```text
-Please install agy-capsule for me following https://github.com/Lumidarin/agy-capsule/blob/main/docs/linux-install.md
+Please install agy-capsule for me following https://github.com/pandaP50Pro/agy-capsule/blob/main/docs/linux-install.md
 ```
 
 ### SSH remote Linux

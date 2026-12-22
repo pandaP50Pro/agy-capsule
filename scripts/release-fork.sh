@@ -23,8 +23,34 @@ case "$VERSION" in
     v*) VERSION="${VERSION#v}" ;;
 esac
 
-if ! printf '%s' "$VERSION" | grep -Eq '^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$'; then
+SEMVER_RE='^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$'
+if ! printf '%s' "$VERSION" | grep -Eq "$SEMVER_RE"; then
     printf 'Error: version must be strict non-prerelease SemVer (e.g. 1.11.301), got: %s\n' "$VERSION" >&2
+    exit 1
+fi
+
+if [ -n "$UPSTREAM_VER" ]; then
+    case "$UPSTREAM_VER" in
+        v*) UPSTREAM_VER="${UPSTREAM_VER#v}" ;;
+    esac
+    if ! printf '%s' "$UPSTREAM_VER" | grep -Eq "$SEMVER_RE"; then
+        printf 'Error: upstream-version must be strict non-prerelease SemVer (e.g. 1.11.3), got: %s\n' "$UPSTREAM_VER" >&2
+        exit 1
+    fi
+fi
+
+if [ -n "$NOTES_FILE" ] && [ ! -f "$NOTES_FILE" ]; then
+    printf 'Error: notes file not found: %s\n' "$NOTES_FILE" >&2
+    exit 1
+fi
+
+CURRENT_BRANCH="$(git symbolic-ref --short HEAD 2>/dev/null || true)"
+if [ -z "$CURRENT_BRANCH" ]; then
+    printf 'Error: detached HEAD is not supported for releases.\n' >&2
+    exit 1
+fi
+if [ "${RELEASE_ALLOW_BRANCH:-0}" != "1" ] && [ "$CURRENT_BRANCH" != "main" ] && [ "$CURRENT_BRANCH" != "feat/subagent-error-alerts" ]; then
+    printf 'Error: refusing to release from branch "%s" (set RELEASE_ALLOW_BRANCH=1 to override).\n' "$CURRENT_BRANCH" >&2
     exit 1
 fi
 
@@ -39,7 +65,15 @@ if git rev-parse -q --verify "refs/tags/$TAG" >/dev/null 2>&1; then
     exit 1
 fi
 
-node - "$VERSION" "$UPSTREAM_VER" <<'EOF'
+COMMITTED=0
+cleanup() {
+    if [ "$COMMITTED" -eq 0 ]; then
+        git checkout -- agy-capsule/plugin.json agy-capsule/sidecars/agy_capsule/fork_meta.mjs 2>/dev/null || true
+    fi
+}
+trap cleanup 0
+
+node --input-type=module - "$VERSION" "$UPSTREAM_VER" <<'EOF'
 import { readFileSync, writeFileSync } from 'node:fs';
 const [version, upstreamArg] = process.argv.slice(2);
 const manifestPath = 'agy-capsule/plugin.json';
@@ -50,7 +84,12 @@ writeFileSync(manifestPath, JSON.stringify(manifest, null, 2) + '\n');
 const metaPath = 'agy-capsule/sidecars/agy_capsule/fork_meta.mjs';
 let meta = readFileSync(metaPath, 'utf8');
 if (upstreamArg) {
-  meta = meta.replace(/export const UPSTREAM_VERSION = '[^']+';/, `export const UPSTREAM_VERSION = '${upstreamArg}';`);
+  const re = /export const UPSTREAM_VERSION = '[^']+';/;
+  if (!re.test(meta)) {
+    console.error('Error: UPSTREAM_VERSION declaration not found in fork_meta.mjs');
+    process.exit(1);
+  }
+  meta = meta.replace(re, () => `export const UPSTREAM_VERSION = '${upstreamArg}';`);
   writeFileSync(metaPath, meta);
 }
 EOF
@@ -60,9 +99,10 @@ CURRENT_UPSTREAM="$(sed -n "s/.*export const UPSTREAM_VERSION[[:space:]]*=[[:spa
 node --test test/version-check.test.mjs test/one-click-update.test.mjs test/install.test.mjs test/request-alerts.test.mjs test/subagent-alerts.test.mjs test/display-settings.test.mjs test/surface-toggles.test.mjs
 
 git add -- agy-capsule/plugin.json agy-capsule/sidecars/agy_capsule/fork_meta.mjs
-git commit -m "chore(release): release $TAG (fork based on upstream v$CURRENT_UPSTREAM)"
+git commit -m "chore(release): release $TAG (fork based on upstream v${CURRENT_UPSTREAM})"
+COMMITTED=1
 
-if [ -n "$NOTES_FILE" ] && [ -f "$NOTES_FILE" ]; then
+if [ -n "$NOTES_FILE" ]; then
     git tag -a "$TAG" -F "$NOTES_FILE"
 else
     git tag -a "$TAG" -m "### 中文

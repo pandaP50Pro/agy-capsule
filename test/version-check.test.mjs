@@ -5,7 +5,7 @@ import { request } from 'node:http';
 import { homedir, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { createVersionChecker, compareVersions, CURRENT_VERSION, REPO, VERSION_ROUTE, parseReleaseSummary, selectReleaseSummary, parseReleasesAtom } from '../agy-capsule/sidecars/agy_capsule/version_check.mjs';
+import { createVersionChecker, compareVersions, parseVersion, CURRENT_VERSION, REPO, VERSION_ROUTE, parseReleaseSummary, selectReleaseSummary, parseReleasesAtom } from '../agy-capsule/sidecars/agy_capsule/version_check.mjs';
 import { FORK_META, FORK_REPO, UPSTREAM_REPO, UPSTREAM_VERSION } from '../agy-capsule/sidecars/agy_capsule/fork_meta.mjs';
 import { buildRuntimeBundle } from '../agy-capsule/sidecars/agy_capsule/deck_injector.mjs';
 import { createVersionPanel } from '../agy-capsule/sidecars/agy_capsule/version_ui.mjs';
@@ -33,7 +33,8 @@ test('SemVer compares numbers, prereleases and v prefixes, ignoring build metada
   assert.equal(REPO, FORK_REPO);
   assert.equal(FORK_REPO, 'pandaP50Pro/agy-capsule');
   assert.equal(UPSTREAM_REPO, 'Lumidarin/agy-capsule');
-  assert.equal(UPSTREAM_VERSION, '1.11.3');
+  const parsedUpstream = parseVersion(UPSTREAM_VERSION);
+  assert.ok(parsedUpstream && parsedUpstream.pre.length === 0, 'UPSTREAM_VERSION is valid non-prerelease SemVer');
   assert.deepEqual(FORK_META, { forkRepo: FORK_REPO, upstreamRepo: UPSTREAM_REPO, upstreamVersion: UPSTREAM_VERSION });
 });
 

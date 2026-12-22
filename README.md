@@ -18,7 +18,7 @@
 </p>
 
 <p align="center">
-  <b>中文</b> · <a href="./README.en.md">English</a> · <a href="#安装">安装</a> · <a href="#上下文">功能介绍</a> · <a href="#常见问题">常见问题</a> · <a href="https://github.com/Lumidarin/agy-capsule/releases">Releases</a>
+  <b>中文</b> · <a href="./README.en.md">English</a> · <a href="#安装">安装</a> · <a href="#上下文">功能介绍</a> · <a href="#常见问题">常见问题</a> · <a href="https://github.com/pandaP50Pro/agy-capsule/releases">Releases</a>
 </p>
 
 <p align="center">
@@ -211,7 +211,7 @@ https://github.com/user-attachments/assets/9f5bf1c6-1284-4e17-a380-defdee83f60c
 - **优先推荐**：[Antigravity-Chinese-Localization v2.34.0](https://github.com/antigravity-cn-community/Antigravity-Chinese-Localization/releases/tag/v2.34.0)。
 - **也已实测兼容**：[antigravity2-cn（提交 `f7a0c4e`）](https://github.com/qqxpee/antigravity2-cn/tree/f7a0c4ebe088917bdc5121ac9b3bbad1c89b6059)。
 
-遇到共装问题，欢迎到 [GitHub Issues](https://github.com/Lumidarin/agy-capsule/issues) 反馈。请附上 Antigravity、agy-capsule 和汉化补丁的版本，以及出问题的位置，方便我们复现并跟进适配。
+遇到共装问题，欢迎到 [GitHub Issues](https://github.com/pandaP50Pro/agy-capsule/issues) 反馈。请附上 Antigravity、agy-capsule 和汉化补丁的版本，以及出问题的位置，方便我们复现并跟进适配。
 
 ## 设置
 
@@ -242,7 +242,7 @@ https://github.com/user-attachments/assets/9f5bf1c6-1284-4e17-a380-defdee83f60c
 想让 AI 代装的话，把这句话发给 Antigravity：
 
 ```text
-请按 https://github.com/Lumidarin/agy-capsule/blob/main/docs/windows-install.md 帮我安装 agy-capsule。
+请按 https://github.com/pandaP50Pro/agy-capsule/blob/main/docs/windows-install.md 帮我安装 agy-capsule。
 ```
 
 ### macOS
@@ -252,7 +252,7 @@ https://github.com/user-attachments/assets/9f5bf1c6-1284-4e17-a380-defdee83f60c
 不熟悉终端的话，把这句话发给 Antigravity，让它替你装：
 
 ```text
-请按 https://github.com/Lumidarin/agy-capsule/blob/main/docs/macos-install.md 帮我安装 agy-capsule。
+请按 https://github.com/pandaP50Pro/agy-capsule/blob/main/docs/macos-install.md 帮我安装 agy-capsule。
 ```
 
 ### Linux
@@ -262,7 +262,7 @@ https://github.com/user-attachments/assets/9f5bf1c6-1284-4e17-a380-defdee83f60c
 想让 AI 代装的话，把这句话发给 Antigravity：
 
 ```text
-请按 https://github.com/Lumidarin/agy-capsule/blob/main/docs/linux-install.md 帮我安装 agy-capsule。
+请按 https://github.com/pandaP50Pro/agy-capsule/blob/main/docs/linux-install.md 帮我安装 agy-capsule。
 ```
 
 ### SSH 远程 Linux
