@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
+import { FORK_REPO } from './fork_meta.mjs';
 
-export const REPO = 'Lumidarin/agy-capsule';
+export const REPO = FORK_REPO;
 export const RELEASES_URL = `https://github.com/${REPO}/releases`;
 const LATEST_RELEASE_API = `https://api.github.com/repos/${REPO}/releases/latest`;
 const RELEASES_ATOM_URL = `https://github.com/${REPO}/releases.atom`;

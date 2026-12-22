@@ -10,13 +10,13 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { gzipSync } from 'node:zlib';
 import { downloadArchive, readRuntimeArchive, SIDECAR_PATH } from '../agy-capsule/sidecars/agy_capsule/update_archive.mjs';
 import { createPluginUpdater } from '../agy-capsule/sidecars/agy_capsule/version_update.mjs';
-import { createVersionChecker } from '../agy-capsule/sidecars/agy_capsule/version_check.mjs';
+import { createVersionChecker, REPO } from '../agy-capsule/sidecars/agy_capsule/version_check.mjs';
 import { startSelfReloadWatcher } from '../agy-capsule/sidecars/agy_capsule/reload.mjs';
 
 const latest = '1.2.0';
 const verified = { status: 'update', latestVersion: latest, releaseTag: 'v' + latest, releaseUrl: 'https://irrelevant.example/' };
-const archiveUrl = 'https://api.github.com/repos/Lumidarin/agy-capsule/tarball/v' + latest;
-const downloadUrl = 'https://codeload.github.com/Lumidarin/agy-capsule/legacy.tar.gz/refs/tags/v' + latest;
+const archiveUrl = `https://api.github.com/repos/${REPO}/tarball/v` + latest;
+const downloadUrl = `https://codeload.github.com/${REPO}/legacy.tar.gz/refs/tags/v` + latest;
 const manifest = version => JSON.stringify({ name: 'agy-capsule', version });
 const sidecar = JSON.stringify({ command: 'node', args: ['server.mjs'], restart_policy: 'always' });
 

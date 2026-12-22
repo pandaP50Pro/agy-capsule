@@ -5,7 +5,8 @@ import { request } from 'node:http';
 import { homedir, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { createVersionChecker, compareVersions, CURRENT_VERSION, VERSION_ROUTE, parseReleaseSummary, selectReleaseSummary, parseReleasesAtom } from '../agy-capsule/sidecars/agy_capsule/version_check.mjs';
+import { createVersionChecker, compareVersions, CURRENT_VERSION, REPO, VERSION_ROUTE, parseReleaseSummary, selectReleaseSummary, parseReleasesAtom } from '../agy-capsule/sidecars/agy_capsule/version_check.mjs';
+import { FORK_META, FORK_REPO, UPSTREAM_REPO, UPSTREAM_VERSION } from '../agy-capsule/sidecars/agy_capsule/fork_meta.mjs';
 import { buildRuntimeBundle } from '../agy-capsule/sidecars/agy_capsule/deck_injector.mjs';
 import { createVersionPanel } from '../agy-capsule/sidecars/agy_capsule/version_ui.mjs';
 import { createSettingsStore } from '../agy-capsule/sidecars/agy_capsule/settings.mjs';
@@ -29,6 +30,11 @@ test('SemVer compares numbers, prereleases and v prefixes, ignoring build metada
   }
   const manifest = JSON.parse(readFileSync(new URL('../agy-capsule/plugin.json', import.meta.url)));
   assert.equal(CURRENT_VERSION, manifest.version);
+  assert.equal(REPO, FORK_REPO);
+  assert.equal(FORK_REPO, 'pandaP50Pro/agy-capsule');
+  assert.equal(UPSTREAM_REPO, 'Lumidarin/agy-capsule');
+  assert.equal(UPSTREAM_VERSION, '1.11.3');
+  assert.deepEqual(FORK_META, { forkRepo: FORK_REPO, upstreamRepo: UPSTREAM_REPO, upstreamVersion: UPSTREAM_VERSION });
 });
 
 test('automatic check is gated by saved prefs and shares the in-flight request and TTL', async () => {
@@ -68,7 +74,7 @@ test('manual checks bypass the normal TTL, identify versions and give safe error
   const check = createVersionChecker({
     currentVersion: '1.2.3', getPrefs: () => ({ notifyUpdates: true }), now: () => now, failureTtlMs: 10,
     fetchImpl: async (url, opts) => {
-      assert.equal(url, 'https://api.github.com/repos/Lumidarin/agy-capsule/releases/latest');
+      assert.equal(url, `https://api.github.com/repos/${REPO}/releases/latest`);
       assert.equal(opts.redirect, 'error');
       assert.ok(opts.signal);
       calls++;
@@ -80,7 +86,7 @@ test('manual checks bypass the normal TTL, identify versions and give safe error
   answer = () => release('v1.10.0');
   assert.deepEqual(await nextManual(), {
     status: 'update', currentVersion: '1.2.3', latestVersion: '1.10.0', releaseTag: 'v1.10.0',
-    releaseUrl: 'https://github.com/Lumidarin/agy-capsule/releases/tag/v1.10.0',
+    releaseUrl: `https://github.com/${REPO}/releases/tag/v1.10.0`,
   });
   answer = () => { throw new Error('internal network details'); };
   assert.deepEqual(await nextManual(), { status: 'error', currentVersion: '1.2.3', reason: 'network' });
@@ -191,15 +197,14 @@ test('GitHub rate limits without a usable deadline back off and eventually wait 
   assert.equal(calls, 6);
 });
 
-test('the version notification defaults off on this fork while capsule opt-in stays intact and persists only booleans', t => {
+test('the version notification defaults on for this fork release pipeline and persists only booleans', t => {
   const dir = mkdtempSync(join(tmpdir(), 'agy-version-setting-'));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   const path = join(dir, 'settings.json');
   writeFileSync(path, '{"language":"zh-TW"}');
   const store = createSettingsStore(path);
-  assert.equal(store.read().notifyUpdates, false);
+  assert.equal(store.read().notifyUpdates, true);
   assert.equal(store.read().showUpdateCapsule, true);
-  assert.equal(store.update({ notifyUpdates: true }).notifyUpdates, true);
   assert.equal(store.update({ notifyUpdates: false }).notifyUpdates, false);
   assert.equal(store.read().showUpdateCapsule, true, 'toggling notifyUpdates keeps showUpdateCapsule intact');
   assert.equal(store.update({ showUpdateCapsule: false }).showUpdateCapsule, false);
@@ -270,7 +275,7 @@ test('sidebar renders all three languages, dismisses automatic prompts and repor
   }));
   assert.doesNotMatch(UI_HTML, /setting-notify-updates|data-setting-card="notifyUpdates"|version-setting-help/);
   assert.ok(UI_HTML.includes(`id="version-number">v${CURRENT_VERSION}</strong>`));
-  assert.match(UI_HTML, /class="pv-swatch" id="version-notify" aria-pressed="false" data-active="false"/);
+  assert.match(UI_HTML, /class="pv-swatch" id="version-notify" aria-pressed="true" data-active="true"/);
   assert.match(UI_HTML, /class="pv-swatch" id="version-capsule" aria-pressed="true" data-active="true" data-toggle-setting="showUpdateCapsule"/);
   assert.match(UI_HTML, /class="version-head" role="status" aria-atomic="true">\s*<strong id="version-available"><\/strong>\s*<a class="version-link" id="version-release"[^>]*><\/a>\s*<p class="version-feedback" id="version-status">/);
   assert.match(UI_HTML, /id="version-release" target="_blank" rel="noopener noreferrer"/);
