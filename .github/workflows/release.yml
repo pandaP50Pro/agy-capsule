@@ -55,6 +55,9 @@ jobs:
 
           let tagNotes = '';
           try {
+            // actions/checkout binds refs/tags/<tag> to GITHUB_SHA (peeled commit) on tag pushes;
+            // refetch the tag ref from origin so annotated tag objects keep their full annotation.
+            execFileSync('git', ['fetch', '--force', '--no-tags', 'origin', `+refs/tags/${tag}:refs/tags/${tag}`], { stdio: 'ignore' });
             const objType = execFileSync('git', ['cat-file', '-t', `refs/tags/${tag}`], { encoding: 'utf8' }).trim();
             if (objType === 'tag') {
               tagNotes = execFileSync('git', ['tag', '-l', '--format=%(contents)', tag], { encoding: 'utf8' }).trim();

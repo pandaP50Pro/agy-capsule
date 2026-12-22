@@ -165,6 +165,7 @@ test('fork scripts, install docs, BOM, and release workflow stay consistent', ()
   assert.match(releaseYml, /--notes-file/, 'release.yml uses --notes-file instead of heredoc delimiter');
   assert.doesNotMatch(releaseYml, /EOF_RELEASE_BODY/, 'release.yml avoids static heredoc delimiter');
   assert.match(releaseYml, /fetch-tags:\s*true/, 'release.yml fetches tags so annotated tag notes are available');
+  assert.match(releaseYml, /\+refs\/tags\/\$\{tag\}:refs\/tags\/\$\{tag\}/, 'release.yml refetches the annotated tag object from origin before reading tag notes');
   assert.match(releaseYml, /'cat-file',\s*'-t'|cat-file\s+-t|objecttype/, 'release.yml only reads tag contents for annotated tags');
   const releaseShText = readFileSync(releaseShPath, 'utf8');
   assert.match(releaseShText, /git tag -a --cleanup=verbatim/, 'release-fork.sh preserves Markdown headings in annotated tag notes');
