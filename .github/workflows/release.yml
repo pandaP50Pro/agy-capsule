@@ -16,6 +16,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           fetch-depth: 0
+          fetch-tags: true
 
       - name: Setup Node.js
         uses: actions/setup-node@v4
@@ -58,7 +59,9 @@ jobs:
             if (objType === 'tag') {
               tagNotes = execFileSync('git', ['tag', '-l', '--format=%(contents)', tag], { encoding: 'utf8' }).trim();
             }
-          } catch {}
+          } catch (err) {
+            console.warn(`Unable to read annotated tag notes for ${tag}:`, err?.message || err);
+          }
 
           const body = tagNotes || [
             '### 中文',

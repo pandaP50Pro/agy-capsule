@@ -103,9 +103,9 @@ git commit -m "chore(release): release $TAG (fork based on upstream v${CURRENT_U
 COMMITTED=1
 
 if [ -n "$NOTES_FILE" ]; then
-    git tag -a "$TAG" -F "$NOTES_FILE"
+    git tag -a --cleanup=verbatim "$TAG" -F "$NOTES_FILE"
 else
-    git tag -a "$TAG" -m "### 中文
+    git tag -a --cleanup=verbatim "$TAG" -m "### 中文
 
 - **自定义 Fork 发布（pandaP50Pro/agy-capsule）**：基于原版 Lumidarin/agy-capsule v${CURRENT_UPSTREAM}。
 
