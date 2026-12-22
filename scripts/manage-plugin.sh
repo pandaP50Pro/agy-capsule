@@ -38,6 +38,37 @@ trap 'exit 1' 1 2 15
 # Keep the marker present while replacing the installed files, including stale files.
 find "$DST" ! -path "$DST" -prune ! -name '.update-in-progress' -exec rm -rf -- {} +
 cp -R "$SRC/." "$DST/"
-say "Installed/updated agy-capsule at $DST
-Enable it in Antigravity Plugins on first install. Updates auto-restart a running reload-enabled version." "已安装/更新 agy-capsule 到 $DST
+
+read_json_string() {
+    sed -n "s/.*\"$1\"[[:space:]]*:[[:space:]]*\"\([^\"]*\)\".*/\1/p" "$2" | head -n 1
+}
+read_js_const() {
+    sed -n "s/.*export const $1[[:space:]]*=[[:space:]]*'\([^']*\)'.*/\1/p" "$2" | head -n 1
+}
+
+PLUGIN_VER="$(read_json_string version "$SRC/plugin.json")"
+FORK_META_FILE="$SRC/sidecars/agy_capsule/fork_meta.mjs"
+FORK_REPO=""
+UPSTREAM_REPO=""
+UPSTREAM_VER=""
+if [ -f "$FORK_META_FILE" ]; then
+    FORK_REPO="$(read_js_const FORK_REPO "$FORK_META_FILE")"
+    UPSTREAM_REPO="$(read_js_const UPSTREAM_REPO "$FORK_META_FILE")"
+    UPSTREAM_VER="$(read_js_const UPSTREAM_VERSION "$FORK_META_FILE")"
+fi
+
+VER_SUFFIX=""
+if [ -n "$PLUGIN_VER" ]; then VER_SUFFIX=" v${PLUGIN_VER}"; fi
+FORK_EN=""
+FORK_ZH=""
+if [ -n "$FORK_REPO" ] && [ -n "$UPSTREAM_VER" ]; then
+    UPSTREAM_DISPLAY="${UPSTREAM_REPO:-Lumidarin/agy-capsule}"
+    FORK_EN="
+Note: Custom fork (${FORK_REPO}), not the upstream source repo (${UPSTREAM_DISPLAY}); based on upstream v${UPSTREAM_VER}."
+    FORK_ZH="
+提示：当前安装的是自定义 Fork（${FORK_REPO}），非源仓库（${UPSTREAM_DISPLAY}），基于原版 v${UPSTREAM_VER}。"
+fi
+
+say "Installed/updated agy-capsule${VER_SUFFIX} at $DST${FORK_EN}
+Enable it in Antigravity Plugins on first install. Updates auto-restart a running reload-enabled version." "已安装/更新 agy-capsule${VER_SUFFIX} 到 $DST${FORK_ZH}
 首次安装需在 Antigravity 的 Plugins 面板中启用。更新后，支持自动重载的插件会自动重启。"

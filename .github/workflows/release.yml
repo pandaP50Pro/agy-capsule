@@ -1,0 +1,78 @@
+name: Publish Fork Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+
+      - name: Validate tag, manifest parity, and release notes
+        id: meta
+        env:
+          TAG_NAME: ${{ github.ref_name }}
+        run: |
+          node - <<'EOF'
+          import { readFileSync, appendFileSync } from 'node:fs';
+          import { execFileSync } from 'node:child_process';
+          import { parseVersion } from './agy-capsule/sidecars/agy_capsule/version_check.mjs';
+          import { FORK_REPO, UPSTREAM_REPO, UPSTREAM_VERSION } from './agy-capsule/sidecars/agy_capsule/fork_meta.mjs';
+
+          const tag = process.env.TAG_NAME || '';
+          const parsedTag = parseVersion(tag);
+          if (!parsedTag || parsedTag.pre.length > 0) {
+            console.error(`Invalid or prerelease tag: ${tag}`);
+            process.exit(1);
+          }
+          const manifest = JSON.parse(readFileSync('./agy-capsule/plugin.json', 'utf8'));
+          const parsedManifest = parseVersion(manifest?.version);
+          if (!parsedManifest || parsedManifest.version !== parsedTag.version) {
+            console.error(`Tag ${tag} does not match agy-capsule/plugin.json version ${manifest?.version}`);
+            process.exit(1);
+          }
+          let tagNotes = '';
+          try {
+            tagNotes = execFileSync('git', ['tag', '-l', '--format=%(contents)', tag], { encoding: 'utf8' }).trim();
+          } catch {}
+          const body = tagNotes || [
+            '### 中文',
+            '',
+            `- **自定义 Fork 发布（\`${FORK_REPO}\`）**：基于原版 \`${UPSTREAM_REPO}\` \`v${UPSTREAM_VERSION}\`。`,
+            '',
+            '### English',
+            '',
+            `- **Custom Fork Release (\`${FORK_REPO}\`)**: Based on upstream \`${UPSTREAM_REPO}\` \`v${UPSTREAM_VERSION}\`.`,
+          ].join('\n');
+          const title = `${tag} · Fork Release (based on upstream v${UPSTREAM_VERSION})`;
+          const out = process.env.GITHUB_OUTPUT;
+          appendFileSync(out, `title=${title}\n`);
+          appendFileSync(out, `body<<EOF_RELEASE_BODY\n${body}\nEOF_RELEASE_BODY\n`);
+          EOF
+
+      - name: Create or update GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG_NAME: ${{ github.ref_name }}
+          RELEASE_TITLE: ${{ steps.meta.outputs.title }}
+          RELEASE_BODY: ${{ steps.meta.outputs.body }}
+        run: |
+          if gh release view "$TAG_NAME" >/dev/null 2>&1; then
+            gh release edit "$TAG_NAME" --title "$RELEASE_TITLE" --notes "$RELEASE_BODY"
+          else
+            gh release create "$TAG_NAME" --title "$RELEASE_TITLE" --notes "$RELEASE_BODY"
+          fi

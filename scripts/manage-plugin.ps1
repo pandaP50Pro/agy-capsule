@@ -100,5 +100,25 @@ try {
 } finally {
     Remove-Item -LiteralPath $marker -Force -ErrorAction SilentlyContinue
 }
-Say @("Installed/updated agy-capsule at $destination", 'Enable it in Antigravity Plugins on first install. Updates auto-restart a running reload-enabled version.') @("已安装/更新 agy-capsule 到 $destination", '首次安装需在 Antigravity 的 Plugins 面板中启用。更新后，支持自动重载的插件会自动重启。')
+$pluginVer = ''
+try { $pluginVer = (Get-Content -LiteralPath (Join-Path $source 'plugin.json') -Raw -Encoding UTF8 | ConvertFrom-Json).version } catch {}
+$forkRepo = ''; $upstreamRepo = ''; $upstreamVer = ''
+$forkMetaPath = Join-Path $source 'sidecars\agy_capsule\fork_meta.mjs'
+if (Test-Path -LiteralPath $forkMetaPath) {
+    $metaText = Get-Content -LiteralPath $forkMetaPath -Raw -Encoding UTF8
+    if ($metaText -match "export const FORK_REPO\s*=\s*'([^']+)'") { $forkRepo = $Matches[1] }
+    if ($metaText -match "export const UPSTREAM_REPO\s*=\s*'([^']+)'") { $upstreamRepo = $Matches[1] }
+    if ($metaText -match "export const UPSTREAM_VERSION\s*=\s*'([^']+)'") { $upstreamVer = $Matches[1] }
+}
+$verSuffix = if ($pluginVer) { " v$pluginVer" } else { '' }
+$enLines = @("Installed/updated agy-capsule$verSuffix at $destination")
+$zhLines = @("已安装/更新 agy-capsule$verSuffix 到 $destination")
+if ($forkRepo -and $upstreamVer) {
+    $up = if ($upstreamRepo) { $upstreamRepo } else { 'Lumidarin/agy-capsule' }
+    $enLines += "Note: Custom fork (${forkRepo}), not the upstream source repo (${up}); based on upstream v${upstreamVer}."
+    $zhLines += "提示：当前安装的是自定义 Fork（${forkRepo}），非源仓库（${up}），基于原版 v${upstreamVer}。"
+}
+$enLines += 'Enable it in Antigravity Plugins on first install. Updates auto-restart a running reload-enabled version.'
+$zhLines += '首次安装需在 Antigravity 的 Plugins 面板中启用。更新后，支持自动重载的插件会自动重启。'
+Say $enLines $zhLines
 exit 0

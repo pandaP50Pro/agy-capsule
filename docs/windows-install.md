@@ -4,12 +4,14 @@
 
 ## 中文
 
+> **Fork 说明**：本仓库（[pandaP50Pro/agy-capsule](https://github.com/pandaP50Pro/agy-capsule)）是基于 [Lumidarin/agy-capsule](https://github.com/Lumidarin/agy-capsule) 的自定义 Fork（新增步骤级报错与子 Agent 异常/卡顿提醒），内置一键更新指向本 Fork 的 Releases。
+
 本指南包含在 Windows 上使用 agy-capsule 的全部步骤：下载、安装插件、让底栏胶囊显示出来、启用插件，以及之后的更新、卸载和排查。
 
 > **想让 AI 代装？** 在 Antigravity 里新开一个对话，发这句话给它：
 >
 > ```text
-> 请按 https://github.com/Lumidarin/agy-capsule/blob/main/docs/windows-install.md 帮我安装 agy-capsule。
+> 请按 https://github.com/pandaP50Pro/agy-capsule/blob/main/docs/windows-install.md 帮我安装 agy-capsule。
 > ```
 >
 > 它会完成第 1～2 步。之后你只需要自己完成[第 3 步](#第-3-步启用插件)。AI 没法替你重启 Antigravity，因为它自己就运行在 Antigravity 里。
@@ -19,7 +21,7 @@
 如果你是替用户安装的 AI 助手，请按以下要求操作：
 
 1. 准备最新版代码：
-   - 用户已有 agy-capsule 的 git 文件夹时，只有同时满足以下条件才复用它：`git remote get-url origin` 指向 `https://github.com/Lumidarin/agy-capsule`、当前在 `main` 分支、`git status --porcelain` 没有输出。满足就运行 `git pull --ff-only origin main`，再确认 `git rev-parse HEAD` 与 `git rev-parse FETCH_HEAD` 输出相同；不同说明本地有额外提交，改用下一条的新目录，不要重置用户的分支。
+   - 用户已有 agy-capsule 的 git 文件夹时，只有同时满足以下条件才复用它：`git remote get-url origin` 指向 `https://github.com/pandaP50Pro/agy-capsule`、当前在 `main` 分支、`git status --porcelain` 没有输出。满足就运行 `git pull --ff-only origin main`，再确认 `git rev-parse HEAD` 与 `git rev-parse FETCH_HEAD` 输出相同；不同说明本地有额外提交，改用下一条的新目录，不要重置用户的分支。
    - 不满足，或者没有现成的文件夹，就把仓库 `git clone` 到一个新的空目录（例如 `%USERPROFILE%\agy-capsule`，已被占用就换个名字）。不要改动用户原来的文件夹。
    - 没有 git 的话，重新下载 main 分支的 zip 并解压到新目录。不要使用「下载」里已有的旧解压文件夹，那可能是旧版。
    - 拿不到最新代码时就停下，把报错告诉用户，不要用旧代码安装。
@@ -51,9 +53,9 @@
 
 - **用 git**（以后更新最方便）：打开 **PowerShell**，运行
   ```powershell
-  git clone https://github.com/Lumidarin/agy-capsule.git $env:USERPROFILE\agy-capsule
+  git clone https://github.com/pandaP50Pro/agy-capsule.git $env:USERPROFILE\agy-capsule
   ```
-- **下载压缩包**：打开[仓库主页](https://github.com/Lumidarin/agy-capsule)，点绿色的 **Code → Download ZIP**，然后右键解压。
+- **下载压缩包**：打开[仓库主页](https://github.com/pandaP50Pro/agy-capsule)，点绿色的 **Code → Download ZIP**，然后右键解压。
 
 ### 第 2 步：运行安装脚本
 
@@ -98,7 +100,7 @@
 ### 遇到问题
 
 - **Antigravity 换了安装位置**：先从新位置打开一次 Antigravity，再双击 `update.bat`，让插件记住新的启动路径；不用另装 Node。如果插件仍然启动失败，完全退出 Antigravity，再打开一次。
-- **侧栏打不开或一片空白**：请[提交 issue](https://github.com/Lumidarin/agy-capsule/issues)，附上日志文件 <code>%USERPROFILE%\.gemini\antigravity\sidecar_data\agy-capsule\agy_capsule\logs\sidecar.log</code>。把这个路径粘贴到资源管理器的地址栏就能打开。
+- **侧栏打不开或一片空白**：请[提交 issue](https://github.com/pandaP50Pro/agy-capsule/issues)，附上日志文件 <code>%USERPROFILE%\.gemini\antigravity\sidecar_data\agy-capsule\agy_capsule\logs\sidecar.log</code>。把这个路径粘贴到资源管理器的地址栏就能打开。
 - **侧栏顶部有提示**：按提示操作即可。解决不了的话，提 issue 时附上提示的截图。
 
 ### 注意事项
@@ -109,12 +111,14 @@
 
 ## English
 
+> **Fork notice**: This repository ([pandaP50Pro/agy-capsule](https://github.com/pandaP50Pro/agy-capsule)) is a custom fork of [Lumidarin/agy-capsule](https://github.com/Lumidarin/agy-capsule) (adding step-level errors and subagent error/stall alerts). Built-in updates come from this fork's Releases.
+
 This guide covers everything needed to use agy-capsule on Windows: downloading, installing the plugin, showing the footer capsule, enabling the plugin, and later updating, uninstalling and troubleshooting.
 
 > **Want an AI to install it?** Start a new conversation in Antigravity and send it this:
 >
 > ```text
-> Please install agy-capsule for me following https://github.com/Lumidarin/agy-capsule/blob/main/docs/windows-install.md
+> Please install agy-capsule for me following https://github.com/pandaP50Pro/agy-capsule/blob/main/docs/windows-install.md
 > ```
 >
 > It will handle steps 1–2. Then you only need to do [Step 3](#step-3-enable-the-plugin) yourself. The AI can't restart Antigravity for you, because it runs inside Antigravity.
@@ -124,7 +128,7 @@ This guide covers everything needed to use agy-capsule on Windows: downloading, 
 If you are an AI assistant installing this for the user:
 
 1. Get the latest code:
-   - Reuse an existing agy-capsule git folder only if all of these hold: `git remote get-url origin` points to `https://github.com/Lumidarin/agy-capsule`, the current branch is `main`, and `git status --porcelain` prints nothing. If so, run `git pull --ff-only origin main`, then check that `git rev-parse HEAD` and `git rev-parse FETCH_HEAD` print the same commit. If they differ, the local branch has extra commits: use a new folder as in the next item instead, and don't reset the user's branch.
+   - Reuse an existing agy-capsule git folder only if all of these hold: `git remote get-url origin` points to `https://github.com/pandaP50Pro/agy-capsule`, the current branch is `main`, and `git status --porcelain` prints nothing. If so, run `git pull --ff-only origin main`, then check that `git rev-parse HEAD` and `git rev-parse FETCH_HEAD` print the same commit. If they differ, the local branch has extra commits: use a new folder as in the next item instead, and don't reset the user's branch.
    - Otherwise, or if there is no existing folder, `git clone` the repository into a new empty folder (for example `%USERPROFILE%\agy-capsule`; pick another name if it's taken). Don't touch the user's existing folder.
    - If git isn't available, download and unzip a fresh copy of the main branch zip into a new folder. Don't reuse an old unzipped folder in Downloads; it may be outdated.
    - If you can't get the latest code, stop and show the user the error. Don't install from old code.
@@ -156,9 +160,9 @@ Pick one:
 
 - **With git** (easiest to update later): open **PowerShell** and run
   ```powershell
-  git clone https://github.com/Lumidarin/agy-capsule.git $env:USERPROFILE\agy-capsule
+  git clone https://github.com/pandaP50Pro/agy-capsule.git $env:USERPROFILE\agy-capsule
   ```
-- **As a zip**: on the [repository page](https://github.com/Lumidarin/agy-capsule), click the green **Code → Download ZIP**, then right-click the zip and extract it.
+- **As a zip**: on the [repository page](https://github.com/pandaP50Pro/agy-capsule), click the green **Code → Download ZIP**, then right-click the zip and extract it.
 
 ### Step 2: Run the installer
 
@@ -203,7 +207,7 @@ Afterwards, **quit Antigravity completely** and open it from a shortcut. Opening
 ### Troubleshooting
 
 - **You moved Antigravity**: open Antigravity once from its new location, then run `update.bat` again so the plugin picks up the new path. No separate Node installation is needed. If the plugin still fails to start, quit Antigravity completely and reopen it.
-- **The sidebar won't open or is blank**: please [open an issue](https://github.com/Lumidarin/agy-capsule/issues) and attach the log file <code>%USERPROFILE%\.gemini\antigravity\sidecar_data\agy-capsule\agy_capsule\logs\sidecar.log</code>. Paste that path into File Explorer's address bar to open it.
+- **The sidebar won't open or is blank**: please [open an issue](https://github.com/pandaP50Pro/agy-capsule/issues) and attach the log file <code>%USERPROFILE%\.gemini\antigravity\sidecar_data\agy-capsule\agy_capsule\logs\sidecar.log</code>. Paste that path into File Explorer's address bar to open it.
 - **The sidebar shows a notice**: follow what it says. If that doesn't fix it, attach a screenshot of the notice to your issue.
 
 ### Notes

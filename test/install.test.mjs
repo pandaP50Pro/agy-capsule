@@ -106,3 +106,60 @@ test('Windows manual update from 1.4.4 preserves only the custom Node command', 
   assert.deepEqual(JSON.parse(readFileSync(installed, 'utf8')), { ...JSON.parse(readFileSync(shippedManifest, 'utf8')), command });
   assert.equal(readFileSync(pluginManifest, 'utf8'), readFileSync(new URL('../agy-capsule/plugin.json', import.meta.url), 'utf8'));
 });
+
+test('POSIX installer prints bilingual fork provenance with upstream base version and keeps preferences intact', { skip: process.platform === 'win32' }, t => {
+  const root = mkdtempSync(join(tmpdir(), 'agy-posix-install-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const plugins = join(root, '.gemini', 'config', 'plugins');
+  const settingsDir = join(root, '.gemini', 'config', 'agy-capsule');
+  mkdirSync(settingsDir, { recursive: true });
+  const settingsFile = join(settingsDir, 'settings.json');
+  writeFileSync(settingsFile, '{"notifyUpdates":false}');
+
+  const manageSh = fileURLToPath(new URL('../scripts/manage-plugin.sh', import.meta.url));
+  const res = spawnSync('sh', [manageSh, 'install'], {
+    env: { ...process.env, HOME: root, AGY_CAPSULE_PLUGINS_DIR: plugins },
+    encoding: 'utf8',
+  });
+  assert.equal(res.status, 0, res.stdout + res.stderr);
+  const manifest = JSON.parse(readFileSync(new URL('../agy-capsule/plugin.json', import.meta.url), 'utf8'));
+  const forkMeta = readFileSync(new URL('../agy-capsule/sidecars/agy_capsule/fork_meta.mjs', import.meta.url), 'utf8');
+  const upstreamVer = forkMeta.match(/UPSTREAM_VERSION\s*=\s*'([^']+)'/)?.[1];
+  assert.ok(upstreamVer, 'fork_meta.mjs defines UPSTREAM_VERSION');
+  assert.match(res.stdout, new RegExp(`v${manifest.version}`));
+  assert.match(res.stdout, /pandaP50Pro\/agy-capsule/);
+  assert.match(res.stdout, /Lumidarin\/agy-capsule/);
+  assert.match(res.stdout, new RegExp(`upstream v${upstreamVer}`));
+  assert.match(res.stdout, new RegExp(`非源仓库.*原版 v${upstreamVer}`));
+  assert.equal(readFileSync(settingsFile, 'utf8'), '{"notifyUpdates":false}', 'installer never mutates saved preferences');
+});
+
+test('fork scripts, install docs, BOM, and release workflow stay consistent', () => {
+  const ps1Bytes = readFileSync(new URL('../scripts/manage-plugin.ps1', import.meta.url));
+  assert.deepEqual([...ps1Bytes.subarray(0, 3)], [0xef, 0xbb, 0xbf], 'manage-plugin.ps1 keeps UTF-8 BOM for PowerShell 5.1');
+  const ps1Text = ps1Bytes.toString('utf8');
+  assert.match(ps1Text, /fork_meta\.mjs/);
+  assert.match(ps1Text, /非源仓库/);
+
+  const installSh = readFileSync(new URL('../install.sh', import.meta.url), 'utf8');
+  assert.match(installSh, /https:\/\/github\.com\/pandaP50Pro\/agy-capsule/);
+  assert.doesNotMatch(installSh, /https:\/\/github\.com\/Lumidarin\/agy-capsule/);
+
+  for (const doc of ['macos-install.md', 'windows-install.md', 'linux-install.md']) {
+    const text = readFileSync(new URL(`../docs/${doc}`, import.meta.url), 'utf8');
+    assert.match(text, /git clone https:\/\/github\.com\/pandaP50Pro\/agy-capsule\.git/, doc);
+    assert.match(text, /https:\/\/github\.com\/pandaP50Pro\/agy-capsule\/blob\/main\/docs\//, doc);
+    assert.match(text, /Lumidarin\/agy-capsule/, `${doc} still credits upstream`);
+  }
+
+  const releaseShPath = fileURLToPath(new URL('../scripts/release-fork.sh', import.meta.url));
+  assert.ok(existsSync(releaseShPath), 'scripts/release-fork.sh exists');
+  if (process.platform !== 'win32') {
+    const syntax = spawnSync('sh', ['-n', releaseShPath], { encoding: 'utf8' });
+    assert.equal(syntax.status, 0, syntax.stderr);
+  }
+  const releaseYml = readFileSync(new URL('../.github/workflows/release.yml', import.meta.url), 'utf8');
+  assert.match(releaseYml, /contents:\s*write/);
+  assert.match(releaseYml, /plugin\.json/);
+  assert.match(releaseYml, /gh release create/);
+});
