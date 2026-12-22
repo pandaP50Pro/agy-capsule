@@ -358,6 +358,7 @@ node --test "test/*.test.mjs"
 14. **感谢 @Apparux** 在 [Issue #53](https://github.com/Lumidarin/agy-capsule/issues/53) 中提出按对话显示 Git 分支和 Worktree 的建议，并提供了读取分支的思路。
 15. **感谢 @FurudeKanri** 在 [Issue #56](https://github.com/Lumidarin/agy-capsule/issues/56) 中定位了上级 dotfiles 仓库触发一键更新误报的原因并提出区分建议。
 16. **感谢 @Omewater** 在 [Issue #57](https://github.com/Lumidarin/agy-capsule/issues/57) 中完整排查了 Gemini 元素模型去 `4` 改名后的统计与额度历史拆分问题，并给出了自包含归一化思路。
+17. **感谢 @Tookiiiii ([PR #58](https://github.com/Lumidarin/agy-capsule/pull/58))**：将增强模型菜单左对齐到输入框左缘，解决切换模型、思考强度与 Orchestrator 时弹窗横向漂移的问题。
 
 ### 第三方项目
 

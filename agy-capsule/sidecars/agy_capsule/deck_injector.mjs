@@ -6,7 +6,7 @@ import { loopbackFetch } from './loopback_fetch.mjs';
 import { join } from 'node:path';
 import { homedir } from 'node:os';
 import { createHash } from 'node:crypto';
-import { readPickerState, resolveInheritedLabel, syncModelPicker } from './model_picker.mjs';
+import { readPickerState, resolveInheritedLabel, resolveModelPanelLeft, syncModelPicker } from './model_picker.mjs';
 import { AGENT_ENTRY_CSS, readAgentState, renderAgentEntry } from './agent_entry.mjs';
 import { createMotionThemes, motionThemes } from './motion_themes.mjs';
 import { EFFORT_BAR_CSS, effortEffects, mountEffortBar, mountOrchestratorSwitch } from './effort_bar.mjs';
@@ -3322,7 +3322,7 @@ function installRuntime(owner, hash, vscodeSidebar) {
 }
 
 export function buildRuntimeBundle(owner = INSTANCE_TS, readBilling, vscodeSidebar = false) {
-  const functions = [toView, resetHeader, createUsagePresentation, createQuotaHistoryPresentation, usageChartOptions, usageChartPicker, findMainFooters, findFooterLeft, conversationIdOf, readConversationState, readCompactionEstimate, conversationFolder, findSubagentAnchors, resolveInheritedLabel, readPickerState, readAgentState, renderAgentEntry, createMotionThemes, motionThemes, createUpstreamEffort, effortEffects, mountEffortBar, mountOrchestratorSwitch, createBubbleColorRuntime, createTimelineRuntime, createLaunchPanelRuntime, createBgWallpaperRuntime, createInputPetRuntime, syncModelPicker, readCloudTrajectory, classifyQuotaFailure, createQuotaScheduler, createQuotaSnapshot, readComposerQuota, pageMount, installRuntime].map(fn => fn.toString()).join('\n');
+  const functions = [toView, resetHeader, createUsagePresentation, createQuotaHistoryPresentation, usageChartOptions, usageChartPicker, findMainFooters, findFooterLeft, conversationIdOf, readConversationState, readCompactionEstimate, conversationFolder, findSubagentAnchors, resolveModelPanelLeft, resolveInheritedLabel, readPickerState, readAgentState, renderAgentEntry, createMotionThemes, motionThemes, createUpstreamEffort, effortEffects, mountEffortBar, mountOrchestratorSwitch, createBubbleColorRuntime, createTimelineRuntime, createLaunchPanelRuntime, createBgWallpaperRuntime, createInputPetRuntime, syncModelPicker, readCloudTrajectory, classifyQuotaFailure, createQuotaScheduler, createQuotaSnapshot, readComposerQuota, pageMount, installRuntime].map(fn => fn.toString()).join('\n');
   const effortBar = `const QUOTA_HISTORY_CSS=${JSON.stringify(QUOTA_HISTORY_CSS)};const EFFORT_BAR_CSS=${JSON.stringify(EFFORT_BAR_CSS)};const AGENT_ENTRY_CSS=${JSON.stringify(AGENT_ENTRY_CSS)};const BUBBLE_COLOR_CSS=${JSON.stringify(BUBBLE_COLOR_CSS)};const BUBBLE_COLOR_PRESETS=${JSON.stringify(BUBBLE_COLOR_PRESETS)};const TIMELINE_CSS=${JSON.stringify(TIMELINE_CSS)};const LAUNCH_PANEL_CSS=${JSON.stringify(LAUNCH_PANEL_CSS)};const BG_WALLPAPER_CSS=${JSON.stringify(BG_WALLPAPER_CSS)};const INPUT_PET_CSS=${JSON.stringify(INPUT_PET_CSS)};const PET_SPRITE_SVG=${JSON.stringify(PET_SPRITE_SVG)};`;
   const source = getPresentationScript() + '\n' + effortBar + '\nconst readBillingMode=' + (readBilling?.toString() || 'null') + ';\n' + functions;
   const hash = createHash('sha256').update(source).update(String(vscodeSidebar)).digest('hex').slice(0, 16);

@@ -339,6 +339,7 @@ Issues and pull requests are welcome. See the [contribution guide](./CONTRIBUTIN
 13. **Thanks to @Apparux** for suggesting a per-chat Git branch and worktree capsule and explaining how to read the branch in [Issue #53](https://github.com/Lumidarin/agy-capsule/issues/53).
 14. **Thanks to @FurudeKanri** for pinpointing why ancestor dotfiles Git repositories triggered false-positive one-click update blocks and suggesting how to distinguish them in [Issue #56](https://github.com/Lumidarin/agy-capsule/issues/56).
 15. **Thanks to @Omewater** for tracing the split across usage statistics and quota history after Gemini dropped the `4` prefix and outlining a self-contained normalization approach in [Issue #57](https://github.com/Lumidarin/agy-capsule/issues/57).
+16. **Thanks to @Tookiiiii ([PR #58](https://github.com/Lumidarin/agy-capsule/pull/58))**: Anchoring the enhanced model menu flush to the composer's left edge so it stays stable while switching models, effort tiers, or Orchestrator.
 
 ### Third-party projects
 

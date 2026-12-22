@@ -4,6 +4,17 @@ import { readAgentState, renderAgentEntry } from './agent_entry.mjs';
 
 // The desktop host owns the options and the selection. Re-read both from the
 // current button before writing; a retained composer may belong to another chat.
+export function resolveModelPanelLeft(buttonRect, composerRect, panelWidth, viewportWidth, margin = 6) {
+  const maxLeft = Math.max(margin, viewportWidth - panelWidth - margin);
+  const canSnapToComposer = Boolean(
+    composerRect && composerRect.width > 0
+    && buttonRect.left >= composerRect.left - 2
+    && buttonRect.left - composerRect.left < panelWidth,
+  );
+  const preferredLeft = canSnapToComposer ? composerRect.left : buttonRect.left;
+  return Math.round(Math.max(margin, Math.min(preferredLeft, maxLeft)));
+}
+
 export function resolveInheritedLabel(groupItems, selectedLabel) {
   if (!Array.isArray(groupItems) || !groupItems.length) return null;
   if (groupItems.some(item => item.label === selectedLabel)) return selectedLabel;
@@ -1015,8 +1026,9 @@ export function syncModelPicker(root, footer, prefsOrEnabled, labels, findFooter
     if (measured > 0) lastPanelWidth = measured;
     const maxWidth = Math.max(0, innerWidth - 12);
     const panelWidth = Math.min(measured || lastPanelWidth || (panel.dataset.effortMode === 'true' ? 228 : 200), maxWidth);
-    const centeredLeft = rect.left + (rect.width - panelWidth) / 2;
-    panel.style.left = Math.round(Math.max(6, Math.min(centeredLeft, innerWidth - panelWidth - 6))) + 'px';
+    const anchorBox = footer.closest?.('[data-testid="agent-input-box"]') || footer.closest?.('.agy-composer-footer');
+    const composerRect = anchorBox?.getBoundingClientRect?.() || null;
+    panel.style.left = resolveModelPanelLeft(rect, composerRect, panelWidth, innerWidth) + 'px';
     panel.style.bottom = Math.round(Math.max(6, innerHeight - rect.top + 6)) + 'px';
     panel.style.maxHeight = Math.round(Math.max(48, rect.top - 12)) + 'px';
   }

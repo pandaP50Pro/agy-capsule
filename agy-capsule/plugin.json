@@ -1,7 +1,7 @@
 {
   "name": "agy-capsule",
   "displayName": "agy-capsule",
-  "version": "1.11.2",
+  "version": "1.11.3",
   "description": "Real-time context window and token usage monitor reading ground-truth API telemetry from local conversation databases, with automatic compaction detection.",
   "logo": "logo.svg"
 }

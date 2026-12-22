@@ -1951,3 +1951,70 @@ await test('IDE keeps dated quota on read failure or prolonged age and clears it
   assert.match(await quota.locator('.dk-pill').getAttribute('aria-label'), /Last updated/);
   await sample('empty', 16_000); assert.equal(await quota.isVisible(), false);
 });
+
+await test('Model picker anchors flush to the composer left edge across model and effort switches', async t => {
+  const browser = await chromium.launch(launch);
+  t.after(() => browser.close());
+  const page = await browser.newPage({ viewport: { width: 1080, height: 640 }, colorScheme: 'dark', reducedMotion: 'reduce' });
+  await page.route('http://stable-picker.test/', route => route.fulfill({ contentType: 'text/html', body:
+    `<style>:root{color-scheme:dark;--foreground:#eee;--card:#16161b}body{margin:0;background:#111}
+    [data-testid="agent-input-box"]{position:fixed;bottom:16px;left:220px;width:640px;border:1px solid #333;border-radius:14px;padding:8px 12px;box-sizing:border-box}
+    .agy-composer-footer{display:flex;align-items:center;gap:4px}.footer-left{display:flex;align-items:center;flex:1;min-width:0}
+    .add{flex:none;width:28px;height:24px;margin-right:4px}.right{display:flex;align-items:center;gap:6px;flex:none}</style>
+    <main data-testid="conversation-view"><div data-testid="agent-input-box"><div class="agy-composer-footer">
+      <div class="footer-left"><button class="add">+</button><button data-testid="model-selector-trigger">Native</button></div>
+      <div class="right"><button data-testid="permissions-selector-trigger"><svg width="14" height="14"></svg><span>Turbo</span></button><button>Send</button></div>
+    </div></div></main>` }));
+  await page.goto('http://stable-picker.test/');
+  await page.getByTestId('model-selector-trigger').evaluate(button => {
+    const planners = [
+      'Gemini Neon (Low)', 'Gemini Neon (Medium)', 'Gemini Neon (High)', 'Gemini Neon (XHigh)',
+      'Gemini Carbon (Medium)', 'Gemini Carbon (High)',
+    ].map((label, i) => ({ label, value: i + 1 }));
+    const claude = ['Claude Opus 5.5 (Low)', 'Claude Opus 5.5 (Medium)', 'Claude Opus 5.5 (High)']
+      .map((label, i) => ({ label, value: 10 + i }));
+    const orch = { label: 'Orchestrator', value: 30, modelId: 'gemini-pro-coordinator' };
+    const modelOptions = [...planners, ...claude, orch];
+    const selector = {
+      modelOptions, groups: [{ options: modelOptions }], selectedModel: planners[2],
+      orchestratorPlanners: planners, orchestratorDefaultPlanner: planners[2],
+      orchestratorPick: { model: 0, select(value) { this.model = value; } },
+      setSelectedModel(option) { this.selectedModel = option; },
+    };
+    button.__reactFiber$fixture = { memoizedProps: { value: selector }, return: {
+      memoizedProps: { conversationId: 'fixture', placement: 'top-start' },
+    } };
+  });
+  await page.evaluate(buildRuntimeBundle(owner).code);
+  const data = snapshot();
+  Object.assign(data.prefs, { modelEffortPicker: true, showEffortBar: true, hideDefaultEffort: true });
+  await apply(page, data);
+
+  const composer = page.getByTestId('agent-input-box');
+  const picker = page.locator('[data-el="modelPicker"]');
+  const panel = page.locator('.dk-model-options');
+  const range = page.getByRole('slider', { name: 'Effort level' });
+  const orch = page.getByRole('switch', { name: 'Orchestrator' });
+
+  await picker.click();
+  const composerBox = await composer.boundingBox();
+  const basePanel = await panel.boundingBox();
+  assert.ok(Math.abs(basePanel.x - composerBox.x) <= 1, `panel (${basePanel.x}) aligns flush with composer (${composerBox.x})`);
+
+  // Switch across effort tiers, models, and Orchestrator without shifting the open panel.
+  await range.press('Home'); // Gemini Neon Low
+  assert.equal(await picker.textContent(), 'Gemini Neon Low');
+  for (const action of [
+    () => range.press('ArrowRight'), // Medium
+    () => range.press('End'), // XHigh
+    () => orch.click(), // Orchestrator ON (leading icon + Extra High)
+    () => orch.click(), // Orchestrator OFF
+    () => page.locator('button.dk-model-row[data-family="Claude Opus 5.5"]').click(),
+    () => range.press('Home'), // Claude Opus 5.5 Low
+    () => page.locator('button.dk-model-row[data-family="Gemini Neon"]').click(),
+  ]) {
+    await action();
+    const p = await panel.boundingBox();
+    assert.ok(Math.abs(p.x - basePanel.x) <= 0.5, `panel x drifted: ${p.x} vs ${basePanel.x}`);
+  }
+});
