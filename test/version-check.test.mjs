@@ -232,10 +232,12 @@ test('turning off update alerts hides every footer update state without changing
   };
   let checks = 0;
   const readState = new Function('settingsStore', 'updateFlow', 'triggerAutoVersionCheck', 'isUpdateInstalling',
-    'CURRENT_VERSION', 'RELEASES_URL', 'diagnosticSystem', `return (${readStateSource});`)(
+    'CURRENT_VERSION', 'RELEASES_URL', 'diagnosticSystem', 'FORK_META', `return (${readStateSource});`)(
     { read: () => prefs }, flow, () => { checks++; },
-    () => ['updating', 'updated'].includes(flow.installResult?.status), '1.0.0', '', 'win32');
-  assert.equal(readState().state.update, flow.update);
+    () => ['updating', 'updated'].includes(flow.installResult?.status), '1.0.0', '', 'win32', FORK_META);
+  const first = readState().state;
+  assert.deepEqual(first.forkMeta, FORK_META);
+  assert.equal(first.update, flow.update);
   assert.equal(checks, 1);
   prefs.notifyUpdates = false;
   for (const result of [{ status: 'updating' }, { status: 'updated' }, { status: 'error' }, null]) {
@@ -261,7 +263,7 @@ test('turning off update alerts hides every footer update state without changing
 
 test('sidebar renders all three languages, dismisses automatic prompts and reports manual results even after opt-out', async () => {
   const ids = ['check', 'notify', 'capsule', 'status', 'notice', 'available', 'release', 'dismiss', 'update',
-    'copy-diagnostics', 'copy-prompt', 'copy-status', 'diagnostics', 'fork-warning'];
+    'copy-diagnostics', 'copy-prompt', 'copy-status', 'diagnostics', 'fork-badge', 'fork-warning'];
   const nodes = Object.fromEntries(ids.map(id => {
     assert.match(UI_HTML, new RegExp('id="version-' + id + '"'));
     return [id, {
@@ -273,6 +275,8 @@ test('sidebar renders all three languages, dismisses automatic prompts and repor
       select() { this.selected = this.value; },
     }];
   }));
+  nodes['fork-badge'].dataset = { ...FORK_META };
+  assert.match(UI_HTML, new RegExp(`id="version-fork-badge"[^>]*data-upstream-version="${UPSTREAM_VERSION}"`));
   assert.doesNotMatch(UI_HTML, /setting-notify-updates|data-setting-card="notifyUpdates"|version-setting-help/);
   assert.ok(UI_HTML.includes(`id="version-number">v${CURRENT_VERSION}</strong>`));
   assert.match(UI_HTML, /class="pv-swatch" id="version-notify" aria-pressed="true" data-active="true"/);
@@ -313,8 +317,12 @@ test('sidebar renders all three languages, dismisses automatic prompts and repor
     return new Promise(resolve => { resolveInstall = resolve; });
   }, () => now, 'win32 10.0.26100');
   setLanguage('en', true, true);
-  assert.equal(nodes['fork-warning'].hidden, false, 'fork warning shows when update alerts are enabled');
-  assert.match(nodes['fork-warning'].textContent, /Lumidarin\/agy-capsule/);
+  assert.equal(nodes['fork-badge'].hidden, false, 'fork badge shows upstream base version');
+  assert.match(nodes['fork-badge'].textContent, new RegExp(`Fork.*v${UPSTREAM_VERSION}`));
+  assert.equal(nodes['fork-warning'].hidden, false, 'fork notice shows when update alerts are enabled');
+  assert.match(nodes['fork-warning'].textContent, new RegExp(FORK_REPO));
+  assert.match(nodes['fork-warning'].textContent, new RegExp(UPSTREAM_REPO));
+  assert.match(nodes['fork-warning'].textContent, new RegExp(`v${UPSTREAM_VERSION}`));
   assert.equal(nodes.notify.textContent, 'Update alerts');
   assert.equal(nodes.notify.dataset.active, 'true');
   assert.equal(nodes.notify.attributes['aria-pressed'], 'true');
@@ -326,7 +334,7 @@ test('sidebar renders all three languages, dismisses automatic prompts and repor
     assert.equal(nodes['fork-warning'].hidden, false);
     assert.equal(nodes.capsule.disabled, false);
     setLanguage('en', false);
-    assert.equal(nodes['fork-warning'].hidden, true, 'fork warning hides when update alerts are off and no update card is shown');
+    assert.equal(nodes['fork-warning'].hidden, true, 'fork notice hides when update alerts are off and no update card is shown');
     assert.equal(nodes.capsule.disabled, true);
     assert.equal(nodes.capsule.dataset.active, 'false');
     assert.equal(nodes.capsule.attributes['aria-pressed'], 'false');
@@ -335,9 +343,12 @@ test('sidebar renders all three languages, dismisses automatic prompts and repor
     assert.deepEqual(saved, [], 'the disabled capsule control cannot change the saved choice');
     setLanguage('zh-CN', true);
     assert.equal(nodes['fork-warning'].hidden, false);
-    assert.match(nodes['fork-warning'].textContent, /自定义 Fork/);
+    assert.match(nodes['fork-badge'].textContent, new RegExp(`原版 v${UPSTREAM_VERSION}`));
+    assert.match(nodes['fork-warning'].textContent, /非源仓库/);
+    assert.match(nodes['fork-warning'].textContent, new RegExp(FORK_REPO));
     setLanguage('zh-TW', true);
-    assert.match(nodes['fork-warning'].textContent, /自訂 Fork/);
+    assert.match(nodes['fork-badge'].textContent, new RegExp(`原版 v${UPSTREAM_VERSION}`));
+    assert.match(nodes['fork-warning'].textContent, /非來源倉庫/);
     setLanguage('en', true);
     assert.equal(nodes.capsule.disabled, false);
     assert.equal(nodes.capsule.dataset.active, String(preference));
@@ -609,9 +620,10 @@ test('runtime bundle places grpUpdate logically rightmost after grpError with si
   const updIdx = code.indexOf('data-el="grpUpdate"');
   assert.ok(errIdx > 0 && updIdx > errIdx, 'grpUpdate is placed logically rightmost after grpError');
   for (const attr of ['data-upd="update"', 'data-upd="dismiss"', 'data-upd="check"', 'data-upd="notify"',
-    'data-upd="release"', 'data-upd="copy-diagnostics"', 'data-upd="copy-prompt"', 'data-upd="summary-list"']) {
+    'data-upd="release"', 'data-upd="copy-diagnostics"', 'data-upd="copy-prompt"', 'data-upd="summary-list"', 'data-upd="fork-notice"']) {
     assert.ok(code.includes(attr), 'footer update popover includes ' + attr);
   }
+  assert.ok(code.includes('versionForkNotice'), 'footer update popover formats fork notice');
   assert.ok(code.includes('applyUpdateState'));
   assert.ok(code.includes('ackUpdateAction'));
   assert.ok(code.includes('showUpdateCapsule'));
@@ -654,4 +666,19 @@ test('version checker falls back to releases.atom when api.github.com is rate-li
   assert.equal(res.releaseSummary.zh[0].title, '更新提醒');
   assert.equal(urls.length, 2);
   assert.ok(urls[1].endsWith('/releases.atom'));
+});
+
+test('createVersionPanel tolerates missing optional fork DOM nodes cleanly', () => {
+  const reqIds = ['check', 'notify', 'status', 'notice', 'available', 'release', 'dismiss', 'update',
+    'copy-diagnostics', 'copy-prompt', 'copy-status', 'diagnostics'];
+  const nodes = Object.fromEntries(reqIds.map(id => [id, {
+    textContent: '', hidden: false, dataset: {}, attributes: {},
+    setAttribute(name, value) { this.attributes[name] = value; },
+    addEventListener() {},
+    removeAttribute(name) { delete this[name]; },
+    focus() {}, select() {},
+  }]));
+  const root = { querySelector: key => nodes[key.slice('#version-'.length)] || null, ownerDocument: {} };
+  const panel = createVersionPanel(root, async () => ({ status: 'current' }), () => {}, async () => ({ status: 'updated' }));
+  assert.doesNotThrow(() => panel.sync({ settingsLanguage: 'zh-CN', notifyUpdates: true, showUpdateCapsule: true }, createPresentation().dictionaries['zh-CN']));
 });

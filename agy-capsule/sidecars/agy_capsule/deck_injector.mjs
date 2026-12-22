@@ -553,6 +553,8 @@ function pageMount(d, childAnchor = null, mainOptions = null) {
         #deck-metrics-strip .dk-upd-dismiss:disabled { opacity: .45; cursor: default; }
         #deck-metrics-strip .dk-upd-dismiss svg { width: 13px; height: 13px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
         #deck-metrics-strip .dk-upd-progress { display: none; height: 2px; overflow: hidden; margin-top: 8px; border-radius: 99px; background: color-mix(in srgb, var(--foreground, #ddd) 12%, transparent); }
+        #deck-metrics-strip .dk-upd-fork-notice { margin-top: 7px; padding: 6px 8px; border-radius: 7px; border: 1px solid color-mix(in srgb, #d4940a 42%, var(--border, #555)); background: color-mix(in srgb, #d4940a 12%, var(--card, #222225)); color: var(--foreground, #ddd); font-size: 11px; line-height: 1.45; }
+        #deck-metrics-strip .dk-upd-fork-notice[hidden] { display: none; }
         #deck-metrics-strip .dk-upd-progress::before { content: ""; display: block; width: 35%; height: 100%; border-radius: inherit; background: var(--muted-foreground, #8e8e93); animation: dk-upd-progress 1.1s linear infinite alternate; }
         #deck-metrics-strip [data-el="grpUpdate"]:is([data-update-state="checking"], [data-update-state="updating"]) .dk-upd-progress { display: block; }
         @keyframes dk-upd-progress { to { transform: translateX(185%); } }
@@ -1294,6 +1296,7 @@ function pageMount(d, childAnchor = null, mainOptions = null) {
               <button type="button" class="dk-upd-dismiss" data-upd="dismiss"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
             </div>
             <div class="dk-upd-progress" aria-hidden="true"></div>
+            <div class="dk-upd-fork-notice" data-upd="fork-notice" role="note" hidden></div>
             <div class="dk-upd-summary" data-upd="summary" hidden>
               <ul class="dk-upd-list" data-upd="summary-list"></ul>
             </div>
@@ -2014,6 +2017,20 @@ function pageMount(d, childAnchor = null, mainOptions = null) {
       })[uState] || '';
       setTxt(updGet('title'), titleText);
       updPill?.setAttribute('aria-label', titleText || pillText);
+      const forkNoticeEl = updGet('fork-notice');
+      if (forkNoticeEl) {
+        const fm = u?.forkMeta;
+        const showForkNotice = Boolean(fm?.forkRepo && fm?.upstreamVersion && labels.versionForkNotice);
+        forkNoticeEl.hidden = !showForkNotice;
+        if (showForkNotice) {
+          const text = String(labels.versionForkNotice).replace(/\{(fork|upstreamRepo|upstream)\}/g, (_, key) => ({
+            fork: fm.forkRepo || '',
+            upstreamRepo: fm.upstreamRepo || '',
+            upstream: fm.upstreamVersion || '',
+          })[key]);
+          setTxt(forkNoticeEl, text);
+        }
+      }
       const summaryBox = updGet('summary');
       const summaryList = updGet('summary-list');
       const summaryMap = u.update?.releaseSummary;

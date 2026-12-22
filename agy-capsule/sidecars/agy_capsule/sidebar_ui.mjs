@@ -155,7 +155,7 @@ const PV_CONTEXT_ITEMS = [['turn0', '#d4940a', '14.6K', '3%'], ['read', '#388bfd
 const PV_TURN_ITEMS = [['elapsed', 'turnLabel', '42s'], ['requests', 'turnReqsLabel', '2'], ['thinking', 'turnThinking', '640'], ['write', 'turnWrite', '1.4K']];
 
 export function createSidebarHtml({ version: CURRENT_VERSION, releasesUrl: RELEASES_URL = '', versionRoute: VERSION_ROUTE = '/api/version',
-  updateRoute: UPDATE_ROUTE = '/api/update', diagnosticSystem = '', ide = null, desktopPet = false,
+  updateRoute: UPDATE_ROUTE = '/api/update', forkMeta = null, diagnosticSystem = '', ide = null, desktopPet = false,
   composer = {}, routes = {}, quotaExporter = null }) {
   // Optional cards follow the same handlers the host actually registers. Don't
   // infer availability from the product name, transient connection or saved prefs.
@@ -496,7 +496,10 @@ export function createSidebarHtml({ version: CURRENT_VERSION, releasesUrl: RELEA
     .sidebar-nav:has(.sidebar-tabs:is([data-view="stats"], [data-view="fx"])) + .version-panel .version-line { display: none; }
     .sidebar-nav:has(.sidebar-tabs:is([data-view="stats"], [data-view="fx"])) + .version-panel:not(:has(#version-notice:not([hidden]))) { display: none; }
     .version-line { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 5px; }
+    .version-id { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; min-width: 0; }
     #version-number { color: var(--muted-foreground, #a2a2a9); font-variant-numeric: tabular-nums; }
+    .version-fork-badge { display: inline-flex; align-items: center; padding: 1px 6px; border-radius: 999px; border: 1px solid color-mix(in srgb, #d4940a 38%, var(--border, #555)); background: color-mix(in srgb, #d4940a 12%, transparent); color: light-dark(#b45309, #e3b341); font-size: 11px; font-weight: 500; line-height: 1.4; white-space: nowrap; }
+    .version-fork-badge[hidden] { display: none; }
     .version-controls { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 2px; }
     .version-controls > .pv-swatch { display: inline-flex; align-items: center; gap: 4px; height: 26px; padding: 0 7px; border: 0; border-radius: 6px; background: transparent; color: var(--muted-foreground, #a2a2a9); white-space: nowrap; font-size: 12px; font-weight: 400; line-height: 1; transition: background .12s ease, color .12s ease, opacity .12s ease, transform .08s ease; }
     .version-controls > .pv-swatch:hover:not(:disabled) { background: var(--secondary, #303034); color: var(--foreground, #ebebeb); }
@@ -1284,7 +1287,10 @@ export function createSidebarHtml({ version: CURRENT_VERSION, releasesUrl: RELEA
   </div>
   <div class="version-panel" id="version-panel">
     <div class="version-line">
-      <strong id="version-number">${CURRENT_VERSION ? 'v' + CURRENT_VERSION : '—'}</strong>
+      <div class="version-id">
+        <strong id="version-number">${CURRENT_VERSION ? 'v' + CURRENT_VERSION : '—'}</strong>
+        <span class="version-fork-badge" id="version-fork-badge" data-fork-repo="${forkMeta?.forkRepo || ''}" data-upstream-repo="${forkMeta?.upstreamRepo || ''}" data-upstream-version="${forkMeta?.upstreamVersion || ''}" hidden></span>
+      </div>
       <div class="version-controls">
         <button type="button" class="pv-swatch" id="version-notify" aria-pressed="${DEFAULT_SETTINGS.notifyUpdates}" data-active="${DEFAULT_SETTINGS.notifyUpdates}" data-toggle-setting="notifyUpdates"></button>
         ${!ide ? `<button type="button" class="pv-swatch" id="version-capsule" aria-pressed="${DEFAULT_SETTINGS.showUpdateCapsule}" data-active="${DEFAULT_SETTINGS.showUpdateCapsule}" data-toggle-setting="showUpdateCapsule"></button>` : ''}

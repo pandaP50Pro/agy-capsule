@@ -27,6 +27,7 @@ import { buildLaunchView, createWallpaperStore, launchSignature } from './launch
 import { BG_WALLPAPER_MAX_BYTES, bgWallpaperSignature, buildBgWallpaperView, createBgWallpaperStore } from './bg_wallpaper.mjs';
 import { PET_STATES, buildPetView, createPetImageStore, petSignature } from './input_pet.mjs';
 import { CURRENT_VERSION, RELEASES_URL, VERSION_ROUTE, createVersionChecker } from './version_check.mjs';
+import { FORK_META } from './fork_meta.mjs';
 import { createPluginUpdater, UPDATE_ROUTE } from './version_update.mjs';
 import { classifyQuotaFailure, createQuotaScheduler } from './quota_scheduler.mjs';
 import { createQuotaExporter } from './quota_export.mjs';
@@ -105,6 +106,7 @@ function readUpdateState() {
     showUpdateCapsule,
     currentVersion: CURRENT_VERSION,
     releasesUrl: RELEASES_URL,
+    forkMeta: FORK_META,
     diagnosticSystem,
     checking: showUpdateCapsule ? updateFlow.manualBusy : false,
     checkResult: showUpdateCapsule ? updateFlow.manualResult : null,
@@ -784,7 +786,7 @@ const assetRoutes = {
   '/api/quota-history': inspectQuotaHistory,
 };
 const UI_HTML = createSidebarHtml({ version: CURRENT_VERSION, releasesUrl: RELEASES_URL, versionRoute: VERSION_ROUTE,
-  updateRoute: UPDATE_ROUTE, diagnosticSystem, desktopPet: petSupported, composer: composerFeatures,
+  updateRoute: UPDATE_ROUTE, forkMeta: FORK_META, diagnosticSystem, desktopPet: petSupported, composer: composerFeatures,
   routes: assetRoutes, quotaExporter });
 
 const rememberCloudTelemetry = cloudTelemetryStore.set;

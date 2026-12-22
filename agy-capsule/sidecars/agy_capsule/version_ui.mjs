@@ -15,8 +15,14 @@ export function createVersionPanel(root, check, saveSettings, install, now = Dat
   const copyStatus = get('copy-status');
   const diagnosticsField = get('diagnostics');
   const summaryList = get('summary');
+  const forkBadge = get('fork-badge');
   const forkWarning = get('fork-warning');
   const escHtml = value => String(value ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const formatForkText = (template, meta) => String(template || '').replace(/\{(fork|upstreamRepo|upstream)\}/g, (_, key) => ({
+    fork: meta.forkRepo || '',
+    upstreamRepo: meta.upstreamRepo || '',
+    upstream: meta.upstreamVersion || '',
+  })[key]);
   let t = {}, enabled = false, capsuleEnabled = true, nextAutoAt = 0;
   let autoBusy = false, manualBusy = false, manualResult, update, dismissed;
   let revision = 0, installResult;
@@ -54,9 +60,23 @@ export function createVersionPanel(root, check, saveSettings, install, now = Dat
       capsuleToggle.dataset.active = String(enabled && capsuleEnabled);
       capsuleToggle.setAttribute('aria-pressed', String(enabled && capsuleEnabled));
     }
+    const forkMeta = {
+      forkRepo: forkBadge?.dataset?.forkRepo || '',
+      upstreamRepo: forkBadge?.dataset?.upstreamRepo || '',
+      upstreamVersion: forkBadge?.dataset?.upstreamVersion || '',
+    };
+    const hasForkMeta = Boolean(forkMeta.forkRepo && forkMeta.upstreamVersion);
+    if (forkBadge) {
+      forkBadge.hidden = !hasForkMeta;
+      if (hasForkMeta) {
+        const badgeText = formatForkText(t.versionForkBadge, forkMeta);
+        setText(forkBadge, badgeText);
+        forkBadge.title = formatForkText(t.versionForkNotice, forkMeta);
+      }
+    }
     if (forkWarning) {
-      forkWarning.hidden = !(enabled || showUpdate);
-      setText(forkWarning, t.versionForkWarning || '');
+      forkWarning.hidden = !(hasForkMeta && (enabled || showUpdate));
+      setText(forkWarning, hasForkMeta ? formatForkText(t.versionForkNotice, forkMeta) : '');
     }
     updateButton.hidden = !checkFailed && !['available', 'updating', 'error'].includes(state);
     setText(updateButton, state === 'updating' ? t.versionUpdating : checkFailed || installFailed ? t.versionRetry : t.versionUpdate);
